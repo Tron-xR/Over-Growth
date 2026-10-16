@@ -24,11 +24,17 @@ namespace Game.Puzzle
         PlayerController grippedPlayer;
         Vector3 gripNormal;
         Vector3 gripBlockTargetPosition;
-        Quaternion gripBlockTargetRotation;
-        GripFace gripFace;
+        Vector3 gripOffset;
+        Quaternion gripRotation;
+        Vector3 debugSocket;
+        Vector3 playerSweepStart, playerSweepEnd, playerSweepSize;
+        Vector3 blockSweepStart, blockSweepEnd, blockSweepSize;
+        bool wasBlocked;
+        bool collisionIgnored;
         Coroutine snapRoutine;
 
         public bool IsGripping => gripping;
+        public bool DevDebug => config != null && config.devDebug;
 
         public bool CanGrip(PlayerController player) => player != null && config != null && !gripping &&
             (transform.position - player.transform.position).sqrMagnitude <= config.grabRange * config.grabRange;
@@ -62,9 +68,8 @@ namespace Game.Puzzle
         {
             if (!CanGrip(player)) return false;
 
-            Bounds bounds = blockCollider.bounds;
             Vector3 localPlayer = transform.InverseTransformPoint(player.transform.position) - blockCollider.center;
-            gripFace = PushPullLogic.ChooseGripFace(localPlayer.x, localPlayer.z);
+            GripFace gripFace = PushPullLogic.ChooseGripFace(localPlayer.x, localPlayer.z);
             float socketScale = Mathf.Max(0.0001f, Mathf.Abs(gripFace == GripFace.PositiveX || gripFace == GripFace.NegativeX
                 ? transform.lossyScale.x : transform.lossyScale.z));
             PushPullLogic.GripSocketOffset(gripFace, blockCollider.size.x * 0.5f,
@@ -81,12 +86,17 @@ namespace Game.Puzzle
             Vector3 localSocket = blockCollider.center + new Vector3(socketX, 0f, socketZ);
             Vector3 targetPosition = transform.TransformPoint(localSocket);
             targetPosition.y = player.transform.position.y;
+            debugSocket = targetPosition;
             Quaternion targetRotation = Quaternion.LookRotation(-gripNormal, Vector3.up);
 
             originalKinematic = body.isKinematic;
             body.isKinematic = true;
-            body.constraints = (originalConstraints | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ) &
-                               ~RigidbodyConstraints.FreezeRotationY;
+            body.constraints = originalConstraints | RigidbodyConstraints.FreezeRotation;
+            body.interpolation = RigidbodyInterpolation.None;
+            gripRotation = body.rotation;
+            var controller = player.GetComponent<CharacterController>();
+            Physics.IgnoreCollision(controller, blockCollider, true);
+            collisionIgnored = true;
             gripBlockTargetPosition = body.position;
             gripBlockTargetRotation = body.rotation;
             body.linearVelocity = Vector3.zero;
@@ -97,6 +107,7 @@ namespace Game.Puzzle
             player.SetGrippedBlock(this);
             player.AddLock(SnapLock);
             snapRoutine = StartCoroutine(SnapPlayer(player, targetPosition, targetRotation));
+            if (DevDebug) Debug.Log($"Grip started: {name}", this);
             return true;
         }
 
@@ -114,7 +125,7 @@ namespace Game.Puzzle
             }
             player.MoveWhileLocked(targetPosition, targetRotation);
             gripBlockTargetPosition = body.position;
-            gripBlockTargetRotation = body.rotation;
+            gripOffset = body.position - player.transform.position;
             snapInProgress = false;
             snapRoutine = null;
             player.RemoveLock(SnapLock);
@@ -143,24 +154,21 @@ namespace Game.Puzzle
                 return IsPathBlocked(offset, step, player);
             });
             Vector3 intended = new Vector3(resolved.X, 0f, resolved.Z);
+            if (resolved.X != direction.x || resolved.Z != direction.y)
+            {
+                if (!wasBlocked && DevDebug) Debug.Log($"Grip blocked: {name}", this);
+                wasBlocked = true;
+            }
+            else wasBlocked = false;
             if (intended.sqrMagnitude < 0.000001f) return false;
-            CharacterController controller = player.GetComponent<CharacterController>();
-            if (controller != null) Physics.IgnoreCollision(controller, blockCollider, true);
-            try
-            {
-                Vector3 actual = player.MoveForGrip(intended);
-                if (actual.sqrMagnitude < 0.000001f) return false;
-                gripBlockTargetPosition += actual;
-                gripBlockTargetRotation = Quaternion.Euler(0f,
-                    PushPullLogic.MovementYawDegrees(intended.x, intended.z), 0f);
-                body.MovePosition(gripBlockTargetPosition);
-                body.MoveRotation(gripBlockTargetRotation);
-                return true;
-            }
-            finally
-            {
-                if (controller != null && blockCollider != null) Physics.IgnoreCollision(controller, blockCollider, false);
-            }
+
+            Vector3 actual = player.MoveForGrip(intended);
+            if (actual.sqrMagnitude < 0.000001f) return false;
+            gripBlockTargetPosition = player.transform.position + gripOffset;
+            body.position = gripBlockTargetPosition;
+            transform.SetPositionAndRotation(gripBlockTargetPosition, gripRotation);
+            Physics.SyncTransforms();
+            return true;
         }
 
         bool IsPathBlocked(Vector3 startOffset, Vector3 delta, PlayerController player)
@@ -169,6 +177,9 @@ namespace Game.Puzzle
             if (distance <= 0f) return false;
             Bounds bounds = blockCollider.bounds;
             Vector3 targetCenter = gripBlockTargetPosition + (bounds.center - body.position);
+            blockSweepStart = targetCenter + startOffset;
+            blockSweepEnd = blockSweepStart + delta;
+            blockSweepSize = bounds.extents * 2f;
             foreach (var hit in Physics.BoxCastAll(targetCenter + startOffset, bounds.extents - Vector3.one * 0.01f,
                          delta / distance, transform.rotation, distance + 0.01f, Physics.DefaultRaycastLayers,
                          QueryTriggerInteraction.Ignore))
@@ -183,6 +194,9 @@ namespace Game.Puzzle
             float halfSegment = Mathf.Max(0f, capsule.height * player.transform.lossyScale.y * 0.5f - radius);
             Vector3 top = center + Vector3.up * halfSegment;
             Vector3 bottom = center - Vector3.up * halfSegment;
+            playerSweepStart = center;
+            playerSweepEnd = center + delta;
+            playerSweepSize = new Vector3(radius * 2f, capsule.height, radius * 2f);
             foreach (var hit in Physics.CapsuleCastAll(top, bottom, radius - 0.01f, delta / distance,
                          distance + 0.01f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
@@ -222,7 +236,8 @@ namespace Game.Puzzle
             if (snapInProgress && grippedPlayer != null) grippedPlayer.RemoveLock(SnapLock);
             snapInProgress = false;
             body.position = gripBlockTargetPosition;
-            body.rotation = gripBlockTargetRotation;
+            body.rotation = gripRotation;
+            transform.SetPositionAndRotation(body.position, gripRotation);
             if (config.snapToGrid)
             {
                 Vector3 position = gripBlockTargetPosition;
@@ -233,9 +248,38 @@ namespace Game.Puzzle
             }
             body.constraints = originalConstraints | RigidbodyConstraints.FreezeRotation;
             body.isKinematic = originalKinematic;
-            if (grippedPlayer != null) grippedPlayer.SetGrippedBlock(null);
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            if (grippedPlayer != null)
+            {
+                if (collisionIgnored)
+                {
+                    Physics.IgnoreCollision(grippedPlayer.GetComponent<CharacterController>(), blockCollider, false);
+                    collisionIgnored = false;
+                }
+                grippedPlayer.SetGrippedBlock(null);
+            }
             grippedPlayer = null;
             gripping = false;
+            if (DevDebug) Debug.Log($"Grip stopped: {name}", this);
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (!DevDebug) return;
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireSphere(debugSocket, 0.08f);
+            var box = GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                Gizmos.color = Color.yellow;
+                Gizmos.matrix = transform.localToWorldMatrix;
+                Gizmos.DrawWireCube(box.center, box.size);
+                Gizmos.matrix = Matrix4x4.identity;
+            }
+            Gizmos.color = Color.green;
+            Gizmos.DrawLine(playerSweepStart, playerSweepEnd);
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawLine(blockSweepStart, blockSweepEnd);
         }
 
         void OnDisable() => ReleaseGrip();

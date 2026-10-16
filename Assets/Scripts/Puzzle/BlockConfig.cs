@@ -17,6 +17,7 @@ namespace Game.Puzzle
         [Min(0.01f)] public float maxMoveSpeed = 2f;
         public AxisLockMode axisLockMode = AxisLockMode.Free;
         public bool snapToGrid;
+        public bool devDebug;
         [Min(0.01f)] public float gridSize = 1f;
         public float killPlaneY = -5f;
 

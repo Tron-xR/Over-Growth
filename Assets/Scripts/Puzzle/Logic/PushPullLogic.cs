@@ -63,11 +63,10 @@ namespace Game.Puzzle.Logic
             return new GripDelta(normalX * projected, normalZ * projected);
         }
 
-        public static float MovementYawDegrees(float x, float z)
-        {
-            if (Math.Abs(x) >= Math.Abs(z)) return x < 0f ? -90f : x > 0f ? 90f : 0f;
-            return z < 0f ? 180f : 0f;
-        }
+        public static bool IsBetterCandidate(float distance, int priority, int instanceId,
+            float bestDistance, int bestPriority, int bestInstanceId) =>
+            distance < bestDistance || (distance == bestDistance &&
+                (priority < bestPriority || (priority == bestPriority && instanceId < bestInstanceId)));
 
         public static GripDelta ResolveDeltaPerAxis(float x, float z, Func<float, float, bool> blocked)
         {
