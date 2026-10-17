@@ -105,14 +105,41 @@ namespace Game.Parts.Tests
             Assert.That(z, Is.EqualTo(expectedZ).Within(0.0001f));
         }
 
-        [TestCase(1f, 0f, 90f)]
-        [TestCase(-1f, 0f, -90f)]
-        [TestCase(0f, 1f, 0f)]
-        [TestCase(0f, -1f, 180f)]
-        [TestCase(1f, 1f, 90f)]
-        public void BlockFacingSnapsToResolvedCardinalMovement(float x, float z, float expectedYaw)
+        [Test]
+        public void GripOffsetKeepsTheBlockAtTheSameRelativePosition()
         {
-            Assert.That(PushPullLogic.MovementYawDegrees(x, z), Is.EqualTo(expectedYaw));
+            Vector3 player = new Vector3(1f, 2f, 3f);
+            Vector3 block = new Vector3(1.5f, 2f, 2f);
+            Vector3 offset = PushPullLogic.GripOffset(player, block);
+            Assert.That(PushPullLogic.GripBlockPosition(new Vector3(4f, 2f, 5f), offset), Is.EqualTo(new Vector3(4.5f, 2f, 4f)));
+        }
+
+        [Test]
+        public void GripDeltaResolutionTestsEachAxisAndSlidesAlongTheFreeAxis()
+        {
+            var xBlocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f);
+            Assert.That(xBlocked.X, Is.Zero);
+            Assert.That(xBlocked.Z, Is.EqualTo(2f));
+
+            var zBlocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => z > 0f);
+            Assert.That(zBlocked.X, Is.EqualTo(1f));
+            Assert.That(zBlocked.Z, Is.Zero);
+
+            var corner = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f || z > 0f);
+            Assert.That(corner.X, Is.Zero);
+            Assert.That(corner.Z, Is.Zero);
+        }
+
+        [TestCase(1, 0, 7, 1, 1, 99, true)]
+        [TestCase(1, 1, 7, 1, 0, 1, false)]
+        [TestCase(1, 3, 4, 1, 3, true)]
+        [TestCase(1, 3, 9, 1, 3, false)]
+        [TestCase(0.5f, 2, 99, 1, 0, true)]
+        public void CandidateTieBreakUsesBlockPriorityThenInstanceId(float distance, int priority, int id,
+            float bestDistance, int bestPriority, int bestId, bool expected)
+        {
+            Assert.That(PushPullLogic.IsBetterCandidate(distance, priority, id,
+                bestDistance, bestPriority, bestId), Is.EqualTo(expected));
         }
 
         [Test]

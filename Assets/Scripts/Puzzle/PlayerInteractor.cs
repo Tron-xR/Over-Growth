@@ -13,6 +13,7 @@ namespace Game.Puzzle
         [SerializeField] InputActionReference throwAction;
 
         readonly HashSet<Interactable> nearby = new HashSet<Interactable>();
+        readonly List<Collider> candidateColliders = new List<Collider>();
         readonly ObjectInteractionStateMachine state = new ObjectInteractionStateMachine();
         PlayerController player;
         CarryableItem heldItem;
@@ -22,7 +23,7 @@ namespace Game.Puzzle
         void Awake()
         {
             player = GetComponent<PlayerController>();
-            promptStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontSize = 18, normal = { textColor = Color.white } };
+            promptStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontSize = 28, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
         }
 
         void OnEnable()
@@ -65,6 +66,7 @@ namespace Game.Puzzle
 
         void OnGUI()
         {
+            if (!DevDebugEnabled) return;
             string prompt = state.State switch
             {
                 ObjectInteractionState.Carrying => "E: drop    F: throw",
@@ -72,7 +74,19 @@ namespace Game.Puzzle
                 _ => FindClosest()?.prompt
             };
             if (!string.IsNullOrEmpty(prompt))
-                GUI.Label(new Rect(Screen.width * 0.25f, Screen.height - 76f, Screen.width * 0.5f, 36f), prompt, promptStyle);
+                GUI.Label(new Rect(Screen.width * 0.2f, Screen.height - 90f, Screen.width * 0.6f, 48f), prompt, promptStyle);
+            GUI.Label(new Rect(16f, 16f, 260f, 48f), state.State.ToString(), promptStyle);
+        }
+
+        bool DevDebugEnabled
+        {
+            get
+            {
+                if (grippedBlock != null && grippedBlock.DevDebug) return true;
+                foreach (var target in nearby)
+                    if (target is PushPullBlock block && block.DevDebug) return true;
+                return false;
+            }
         }
 
         void OnTriggerEnter(Collider other)
@@ -135,17 +149,39 @@ namespace Game.Puzzle
         {
             Interactable closest = null;
             float closestDistance = float.PositiveInfinity;
+            int closestPriority = int.MaxValue;
+            int closestInstanceId = int.MaxValue;
             foreach (var target in nearby)
             {
                 if (target == null) continue;
                 if (target is CarryableItem carryable && !carryable.CanPickUp(player)) continue;
                 if (target is PushPullBlock block && !block.CanGrip(player)) continue;
-                float distance = (target.transform.position - transform.position).sqrMagnitude;
-                if (distance >= closestDistance) continue;
+                float distance = DistanceToCandidateBounds(target);
+                int priority = target is PushPullBlock ? 0 : target is CarryableItem ? 1 : 2;
+                int instanceId = target.GetInstanceID();
+                if (!PushPullLogic.IsBetterCandidate(distance, priority, instanceId,
+                        closestDistance, closestPriority, closestInstanceId)) continue;
                 closest = target;
                 closestDistance = distance;
+                closestPriority = priority;
+                closestInstanceId = instanceId;
             }
             return closest;
+        }
+
+        float DistanceToCandidateBounds(Interactable target)
+        {
+            target.GetComponentsInChildren<Collider>(candidateColliders);
+            float nearest = float.PositiveInfinity;
+            Vector3 playerPosition = transform.position;
+            foreach (var candidate in candidateColliders)
+            {
+                if (candidate == null || !candidate.enabled || candidate.isTrigger) continue;
+                Vector3 point = candidate.bounds.ClosestPoint(playerPosition);
+                nearest = Mathf.Min(nearest, (point - playerPosition).sqrMagnitude);
+            }
+            return float.IsPositiveInfinity(nearest) ?
+                (target.transform.position - playerPosition).sqrMagnitude : nearest;
         }
     }
 }

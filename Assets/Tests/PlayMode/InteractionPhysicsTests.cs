@@ -50,31 +50,118 @@ namespace Game.Interaction.PlayMode.Tests
         }
 
         [UnityTest]
-        public IEnumerator DiagonalGripKeepsBlockUprightAndSocketOffset()
+        public IEnumerator DiagonalGripKeepsPairOffsetAndRotationAfterLateUpdateForTwoSeconds()
         {
             CreateFloor();
             Component player = CreatePlayer(new Vector3(0f, 1f, -1.2f));
             Component block = CreateBlock(new Vector3(0f, 0.5f, 0f));
             Quaternion initialRotation = block.transform.rotation;
             Assert.That(Invoke<bool>(block, "TryBeginGrip", player), Is.True);
-            for (int frame = 0; frame < 24; frame++) yield return null;
+            for (int frame = 0; frame < 12; frame++) yield return null;
 
             Vector3 initialOffset = player.transform.position - block.transform.position;
             var controller = player.GetComponent<CharacterController>();
             var collider = block.GetComponent<BoxCollider>();
+            var harness = CreateGripHarness(player, block, initialOffset, initialRotation);
+            Assert.That(Physics.GetIgnoreCollision(controller, collider), Is.True);
+            harness.Running = true;
+            float started = Time.time;
+            while (Time.time - started < 2f) yield return null;
+            harness.Running = false;
+            Assert.That(harness.FramesObserved, Is.GreaterThan(1));
+            Assert.That(harness.MaxOffsetError, Is.LessThan(0.01f));
+            Assert.That(harness.MaxRotationError, Is.LessThan(0.01f));
+            Assert.That(harness.PairBoundsOverlapped, Is.False);
+            Assert.That(Vector3.Distance(player.transform.position, new Vector3(0f, 1f, -1.2f)), Is.GreaterThan(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator GripPairSlidesAlongWallWithoutSeparatingOrClipping()
+        {
+            CreateFloor();
+            GameObject wallObject = CreateBox(new Vector3(0.95f, 1f, 0f), new Vector3(0.2f, 3f, 10f));
+            Component player = CreatePlayer(new Vector3(0f, 1f, -1.2f));
+            Component block = CreateBlock(new Vector3(0f, 0.5f, 0f));
+            Assert.That(Invoke<bool>(block, "TryBeginGrip", player), Is.True);
+            for (int frame = 0; frame < 12; frame++) yield return null;
+            Vector3 startPlayer = player.transform.position;
+            Vector3 startBlock = block.transform.position;
+            Vector3 offset = startPlayer - startBlock;
+            Quaternion rotation = block.transform.rotation;
+            var harness = CreateGripHarness(player, block, offset, rotation, wallObject.GetComponent<BoxCollider>());
+            harness.Running = true;
+            float started = Time.time;
+            while (Time.time - started < 2f) yield return null;
+            harness.Running = false;
+            Assert.That(harness.FramesObserved, Is.GreaterThan(1));
+            Assert.That(harness.MaxOffsetError, Is.LessThan(0.01f));
+            Assert.That(harness.MaxRotationError, Is.LessThan(0.01f));
+            Assert.That(harness.PairBoundsOverlapped, Is.False);
+            Assert.That(harness.ObstacleOverlapObserved, Is.False);
+            Assert.That(Mathf.Abs(player.transform.position.x - startPlayer.x), Is.LessThan(0.5f));
+            Assert.That(player.transform.position.z - startPlayer.z, Is.GreaterThan(0.5f));
+            Vector3 pairMovementError = (player.transform.position - startPlayer) - (block.transform.position - startBlock);
+            Assert.That(pairMovementError.magnitude, Is.LessThan(0.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator GripPairStopsTogetherAtCorner()
+        {
+            CreateFloor();
+            GameObject sideWall = CreateBox(new Vector3(0.95f, 1f, 0f), new Vector3(0.2f, 3f, 10f));
+            GameObject frontWall = CreateBox(new Vector3(0.5f, 1f, 0.95f), new Vector3(2f, 3f, 0.2f));
+            Component player = CreatePlayer(new Vector3(0f, 1f, -1.2f));
+            Component block = CreateBlock(new Vector3(0f, 0.5f, 0f));
+            Assert.That(Invoke<bool>(block, "TryBeginGrip", player), Is.True);
+            for (int frame = 0; frame < 12; frame++) yield return null;
+            Vector3 offset = player.transform.position - block.transform.position;
+            Quaternion rotation = block.transform.rotation;
+            var harness = CreateGripHarness(player, block, offset, rotation,
+                sideWall.GetComponent<BoxCollider>(), frontWall.GetComponent<BoxCollider>());
+            harness.Running = true;
+            float started = Time.time;
+            while (Time.time - started < 2f) yield return null;
+            harness.Running = false;
+            Vector3 stoppedPlayer = player.transform.position;
+            Vector3 stoppedBlock = block.transform.position;
+            Assert.That(harness.FramesObserved, Is.GreaterThan(1));
+            Assert.That(harness.MaxOffsetError, Is.LessThan(0.01f));
+            Assert.That(harness.PairBoundsOverlapped, Is.False);
+            Assert.That(harness.ObstacleOverlapObserved, Is.False);
+            for (int frame = 0; frame < 20; frame++) yield return null;
+            Assert.That(Vector3.Distance(player.transform.position, stoppedPlayer), Is.LessThan(0.01f));
+            Assert.That(Vector3.Distance(block.transform.position, stoppedBlock), Is.LessThan(0.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator ReleasedBlockStaysUprightWhenPlayerWalksIntoIt()
+        {
+            CreateFloor();
+            Component player = CreatePlayer(new Vector3(0f, 1f, -1.2f));
+            Component block = CreateBlock(new Vector3(0f, 0.5f, 0f));
+            Quaternion rotation = block.transform.rotation;
+            Assert.That(Invoke<bool>(block, "TryBeginGrip", player), Is.True);
+            for (int frame = 0; frame < 12; frame++) yield return null;
+            Invoke(block, "ReleaseGrip");
+            Assert.That(Physics.GetIgnoreCollision(player.GetComponent<CharacterController>(), block.GetComponent<BoxCollider>()), Is.False);
             for (int frame = 0; frame < 120; frame++)
             {
-                Invoke<bool>(block, "MoveGrip", player, new Vector2(1f, 1f), Time.deltaTime);
-                Assert.That(Physics.GetIgnoreCollision(controller, collider), Is.False);
+                Invoke<Vector3>(player, "MoveForGrip", Vector3.forward * 0.03f);
                 yield return null;
             }
-
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(initialRotation.eulerAngles.y, block.transform.eulerAngles.y)), Is.GreaterThan(45f));
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(block.transform.eulerAngles.y, 90f)), Is.LessThan(5f));
+            Assert.That(Vector3.Distance(player.transform.position, new Vector3(0f, 1f, -1.05f)), Is.GreaterThan(0.3f));
+            Assert.That(player.GetComponent<CharacterController>().bounds.Intersects(block.GetComponent<BoxCollider>().bounds), Is.False);
+            Assert.That(Quaternion.Angle(rotation, block.transform.rotation), Is.LessThan(0.1f));
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(block.transform.eulerAngles.x, 0f)), Is.LessThan(0.1f));
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(block.transform.eulerAngles.z, 0f)), Is.LessThan(0.1f));
-            Assert.That((player.transform.position - block.transform.position - initialOffset).magnitude, Is.LessThan(0.08f));
-            Assert.That((player.transform.position - new Vector3(0f, 1f, -1.2f)).magnitude, Is.GreaterThan(0.5f));
+        }
+
+        GripPairTestHarness CreateGripHarness(Component player, Component block, Vector3 offset,
+            Quaternion rotation, params Collider[] obstacles)
+        {
+            var go = new GameObject("Grip Pair Test Harness");
+            cleanup.Add(go);
+            return go.AddComponent<GripPairTestHarness>().Init(player, block, offset, rotation, obstacles);
         }
 
         [UnityTest]
@@ -192,5 +279,8 @@ namespace Game.Interaction.PlayMode.Tests
 
         static T Invoke<T>(object target, string name, params object[] args) =>
             (T)target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Invoke(target, args);
+
+        static void Invoke(object target, string name, params object[] args) =>
+            target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Invoke(target, args);
     }
 }
