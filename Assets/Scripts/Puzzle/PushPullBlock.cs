@@ -98,7 +98,6 @@ namespace Game.Puzzle
             Physics.IgnoreCollision(controller, blockCollider, true);
             collisionIgnored = true;
             gripBlockTargetPosition = body.position;
-            gripBlockTargetRotation = body.rotation;
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             gripping = true;
@@ -125,7 +124,8 @@ namespace Game.Puzzle
             }
             player.MoveWhileLocked(targetPosition, targetRotation);
             gripBlockTargetPosition = body.position;
-            gripOffset = body.position - player.transform.position;
+            gripOffset = PushPullLogic.GripOffset(player.transform.position, body.position);
+            debugSocket = player.transform.position;
             snapInProgress = false;
             snapRoutine = null;
             player.RemoveLock(SnapLock);
@@ -164,7 +164,8 @@ namespace Game.Puzzle
 
             Vector3 actual = player.MoveForGrip(intended);
             if (actual.sqrMagnitude < 0.000001f) return false;
-            gripBlockTargetPosition = player.transform.position + gripOffset;
+            gripBlockTargetPosition = PushPullLogic.GripBlockPosition(player.transform.position, gripOffset);
+            debugSocket = player.transform.position;
             body.position = gripBlockTargetPosition;
             transform.SetPositionAndRotation(gripBlockTargetPosition, gripRotation);
             Physics.SyncTransforms();
@@ -243,7 +244,11 @@ namespace Game.Puzzle
                 Vector3 position = gripBlockTargetPosition;
                 position.x = Mathf.Round(position.x / config.gridSize) * config.gridSize;
                 position.z = Mathf.Round(position.z / config.gridSize) * config.gridSize;
+                Vector3 snapDelta = position - gripBlockTargetPosition;
                 body.position = position;
+                transform.position = position;
+                if (grippedPlayer != null)
+                    grippedPlayer.MoveWhileLocked(grippedPlayer.transform.position + snapDelta, grippedPlayer.transform.rotation);
                 gripBlockTargetPosition = position;
             }
             body.constraints = originalConstraints | RigidbodyConstraints.FreezeRotation;
@@ -277,8 +282,12 @@ namespace Game.Puzzle
                 Gizmos.matrix = Matrix4x4.identity;
             }
             Gizmos.color = Color.green;
+            Gizmos.DrawWireCube(playerSweepStart, playerSweepSize);
+            Gizmos.DrawWireCube(playerSweepEnd, playerSweepSize);
             Gizmos.DrawLine(playerSweepStart, playerSweepEnd);
             Gizmos.color = Color.magenta;
+            Gizmos.DrawWireCube(blockSweepStart, blockSweepSize);
+            Gizmos.DrawWireCube(blockSweepEnd, blockSweepSize);
             Gizmos.DrawLine(blockSweepStart, blockSweepEnd);
         }
 

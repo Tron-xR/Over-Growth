@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Game.Puzzle.Logic
 {
@@ -67,6 +68,10 @@ namespace Game.Puzzle.Logic
             float bestDistance, int bestPriority, int bestInstanceId) =>
             distance < bestDistance || (distance == bestDistance &&
                 (priority < bestPriority || (priority == bestPriority && instanceId < bestInstanceId)));
+
+        public static Vector3 GripOffset(Vector3 playerPosition, Vector3 blockPosition) => blockPosition - playerPosition;
+
+        public static Vector3 GripBlockPosition(Vector3 playerPosition, Vector3 gripOffset) => playerPosition + gripOffset;
 
         public static GripDelta ResolveDeltaPerAxis(float x, float z, Func<float, float, bool> blocked)
         {
