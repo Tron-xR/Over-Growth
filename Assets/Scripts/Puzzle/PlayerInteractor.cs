@@ -17,7 +17,7 @@ namespace Game.Puzzle
         readonly ObjectInteractionStateMachine state = new ObjectInteractionStateMachine();
         PlayerController player;
         CarryableItem heldItem;
-        PushPullBlock grippedBlock;
+        GripBlock grippedBlock;
         GUIStyle promptStyle;
 
         void Awake()
@@ -51,6 +51,8 @@ namespace Game.Puzzle
                 interact.action.Disable();
             }
             nearby.Clear();
+            if (grippedBlock != null) grippedBlock.ReleaseGrip();
+            grippedBlock = null;
             if (throwAction != null && throwAction.action != null)
             {
                 throwAction.action.performed -= OnThrow;
@@ -83,7 +85,7 @@ namespace Game.Puzzle
             {
                 if (grippedBlock != null && grippedBlock.DevDebug) return true;
                 foreach (var target in nearby)
-                    if (target is PushPullBlock block && block.DevDebug) return true;
+                    if (target is GripBlock block && block.DevDebug) return true;
                 return false;
             }
         }
@@ -106,7 +108,7 @@ namespace Game.Puzzle
             if (state.State == ObjectInteractionState.Carrying) { ReleaseHeldItem(false); return; }
             if (state.State == ObjectInteractionState.Gripping)
             {
-                grippedBlock?.ReleaseGrip();
+                if (grippedBlock != null && !grippedBlock.ReleaseGrip()) return;
                 state.Release(ObjectInteractionState.Gripping);
                 grippedBlock = null;
                 return;
@@ -123,7 +125,7 @@ namespace Game.Puzzle
                 }
                 return;
             }
-            if (closest is PushPullBlock block)
+            if (closest is GripBlock block)
             {
                 if (block.TryBeginGrip(player) && state.TryStart(ObjectInteractionState.Gripping)) grippedBlock = block;
                 return;
@@ -154,11 +156,11 @@ namespace Game.Puzzle
             {
                 if (target == null) continue;
                 if (target is CarryableItem carryable && !carryable.CanPickUp(player)) continue;
-                if (target is PushPullBlock block && !block.CanGrip(player)) continue;
+                if (target is GripBlock block && !block.CanGrip(player)) continue;
                 float distance = DistanceToCandidateBounds(target);
-                int priority = target is PushPullBlock ? 0 : target is CarryableItem ? 1 : 2;
+                int priority = target is GripBlock ? 0 : target is CarryableItem ? 1 : 2;
                 int instanceId = target.GetInstanceID();
-                if (!PushPullLogic.IsBetterCandidate(distance, priority, instanceId,
+                if (!InteractionSelectionLogic.IsBetterCandidate(distance, priority, instanceId,
                         closestDistance, closestPriority, closestInstanceId)) continue;
                 closest = target;
                 closestDistance = distance;

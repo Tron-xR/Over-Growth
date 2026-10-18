@@ -60,7 +60,7 @@ namespace Game.World
         {
             var position = player.transform.position;
             safePosition.TryUpdate(position.x, position.y, position.z, player.IsGrounded, KillY);
-            if (RespawnLogic.ShouldRespawn(position.y, KillY, respawning)) BeginRespawn(false);
+            if (RespawnLogic.ShouldRespawn(position.y, KillY, respawning)) BeginRespawn(RespawnReason.KillPlane);
         }
 
         public bool SetCurrentArea(string areaId)
@@ -82,21 +82,23 @@ namespace Game.World
                 ResetSafePosition(sceneStartPosition);
         }
 
-        void HandleDepleted() => BeginRespawn(true);
+        void HandleDepleted() => BeginRespawn(RespawnReason.BatteryDepletion);
 
-        void BeginRespawn(bool refillBattery)
+        void BeginRespawn(RespawnReason reason)
         {
             if (!RespawnLogic.CanBeginRespawn(respawning)) return;
             respawning = true;
-            respawnRoutine = StartCoroutine(Respawn(refillBattery));
+            player.ReleaseGripForRespawn();
+            Debug.Log($"Respawn started: {RespawnLogic.ReasonLabel(reason)}", this);
+            respawnRoutine = StartCoroutine(Respawn(reason));
         }
 
-        IEnumerator Respawn(bool refillBattery)
+        IEnumerator Respawn(RespawnReason reason)
         {
             player.AddLock(ControlLock);
             yield return FadeTo(1f);
             TeleportToCurrentRespawnPoint();
-            if (refillBattery) battery.Refill();
+            if (reason == RespawnReason.BatteryDepletion) battery.Refill();
             yield return FadeTo(0f);
             player.RemoveLock(ControlLock);
             respawnRoutine = null;
