@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b82dc620243f0de408d2eae27328427e, type: 3}
+  m_Name: PushableLightKinematic
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushableConfig
+  mode: 0
+  mass: 0.8
+  grabRange: 1.7
+  gripDistance: 0.08
+  moveSpeed: 2.4
+  speedMultiplier: 1
+  acceleration: 2.5
+  deceleration: 5
+  minimumForceMassRatio: 0.35
+  turnRateDegreesPerSecond: 110
+  turnRateMultiplier: 1
+  snapDuration: 0.15
+  collisionSkin: 0.025
+  maxTurnStepDegrees: 5
+  pivot: 0
+  gapEdgeBehavior: 0
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  killPlaneY: -5
+  batteryCostPerSecond: 0
+  blockedShake: 0.05
+  scrapeLoop: {fileID: 0}
+  heavyScrapeLoop: {fileID: 0}
+  tooHeavyThought: This object is too heavy for my current parts.

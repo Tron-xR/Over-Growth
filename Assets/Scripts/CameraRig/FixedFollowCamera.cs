@@ -8,8 +8,16 @@ namespace Game.CameraRig
         [SerializeField] Transform target;
         [SerializeField] CameraRigConfig config;
         Vector3 vel;
+        float shakeRemaining;
+        float shakeAmplitude;
 
         public void SetTarget(Transform t) => target = t;
+
+        public void Shake(float amplitude)
+        {
+            shakeAmplitude = Mathf.Max(shakeAmplitude, amplitude);
+            shakeRemaining = Mathf.Max(shakeRemaining, 0.12f);
+        }
 
         void Start()
         {
@@ -37,6 +45,13 @@ namespace Game.CameraRig
             }
 
             transform.rotation = Quaternion.LookRotation(focus - transform.position, Vector3.up);
+            if (shakeRemaining > 0f)
+            {
+                float strength = shakeAmplitude * Mathf.Clamp01(shakeRemaining / 0.12f);
+                transform.position += transform.right * (Mathf.Sin(Time.unscaledTime * 65f) * strength);
+                shakeRemaining -= Time.unscaledDeltaTime;
+                if (shakeRemaining <= 0f) shakeAmplitude = 0f;
+            }
         }
 
         Vector3 ClipToObstruction(Vector3 origin, Vector3 destination)

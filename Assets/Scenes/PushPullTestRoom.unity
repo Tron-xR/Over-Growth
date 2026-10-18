@@ -958,7 +958,8 @@ GameObject:
   - component: {fileID: 767335520}
   - component: {fileID: 767335519}
   - component: {fileID: 767335518}
-  m_Layer: 0
+  - component: {fileID: 767335524}
+  m_Layer: 8
   m_Name: Heavy Kinematic
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -977,12 +978,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9cd33df7834a64f4a82098acbd0b3244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.GripBlock
-  prompt: 'E: interact'
-  onInteract:
-    m_PersistentCalls:
-      m_Calls: []
-  config: {fileID: 11400000, guid: 90b66db86ab51b042bb253446f47b0b8, type: 2}
-  dialogueRunner: {fileID: 746459645}
 --- !u!54 &767335519
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1104,6 +1099,19 @@ Transform:
   - {fileID: 1067859178}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &767335524
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 767335517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc1cf45624d865e4a95138d5064421c0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.Pushable
+  config: {fileID: 11400000, guid: 5ab344e124ff4b379c2bd00a47160002, type: 2}
 --- !u!1 &828485318
 GameObject:
   m_ObjectHideFlags: 0
@@ -1483,7 +1491,8 @@ GameObject:
   - component: {fileID: 1245938529}
   - component: {fileID: 1245938528}
   - component: {fileID: 1245938527}
-  m_Layer: 0
+  - component: {fileID: 1245938533}
+  m_Layer: 8
   m_Name: Light Kinematic
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1502,12 +1511,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9cd33df7834a64f4a82098acbd0b3244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.GripBlock
-  prompt: 'E: interact'
-  onInteract:
-    m_PersistentCalls:
-      m_Calls: []
-  config: {fileID: 11400000, guid: 6896cc6bbf594134bb66a6eeea9cbd44, type: 2}
-  dialogueRunner: {fileID: 746459645}
 --- !u!54 &1245938528
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1560,7 +1563,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1629,6 +1632,19 @@ Transform:
   - {fileID: 43121516}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1245938533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1245938526}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc1cf45624d865e4a95138d5064421c0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.Pushable
+  config: {fileID: 11400000, guid: 5ab344e124ff4b379c2bd00a47160001, type: 2}
 --- !u!1 &1248379797
 GameObject:
   m_ObjectHideFlags: 0
@@ -1644,6 +1660,8 @@ GameObject:
   - component: {fileID: 1248379799}
   - component: {fileID: 1248379798}
   - component: {fileID: 1248379804}
+  - component: {fileID: 1248379806}
+  - component: {fileID: 1248379805}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1791,6 +1809,44 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PlayerInteractor
   interact: {fileID: 11400000, guid: 090fce51e9ca83e4bb6d9f0aae10c2fc, type: 2}
   throwAction: {fileID: 11400000, guid: 2c07592fbe9f4914a6f8ad960a05fce2, type: 2}
+--- !u!114 &1248379805
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1248379797}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4bac1ce818eecf4dbacbe3e7080bb3a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushPullGrabber
+  player: {fileID: 1248379798}
+  detector: {fileID: 1248379806}
+  thoughtPresenterComponent: {fileID: 746459645}
+  animator: {fileID: 0}
+  grabTrigger: Grab
+  releaseTrigger: Release
+  scrapeAudio: {fileID: 0}
+  cameraRig: {fileID: 330585548}
+--- !u!114 &1248379806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1248379797}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bb4445ded15be14089ad6404c973572, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushableDetector
+  player: {fileID: 0}
+  pushableLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  searchRadius: 3
+  minimumForwardDot: 0.15
 --- !u!1 &1282544900
 GameObject:
   m_ObjectHideFlags: 0
@@ -2179,7 +2235,8 @@ GameObject:
   - component: {fileID: 1416988905}
   - component: {fileID: 1416988904}
   - component: {fileID: 1416988903}
-  m_Layer: 0
+  - component: {fileID: 1416988910}
+  m_Layer: 8
   m_Name: Heavy Physics
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2210,12 +2267,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9cd33df7834a64f4a82098acbd0b3244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.GripBlock
-  prompt: 'E: interact'
-  onInteract:
-    m_PersistentCalls:
-      m_Calls: []
-  config: {fileID: 11400000, guid: aa4276da1f8a31f4c9ff5dfb64784bb5, type: 2}
-  dialogueRunner: {fileID: 746459645}
 --- !u!54 &1416988905
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -2337,6 +2388,19 @@ Transform:
   - {fileID: 920621816}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1416988910
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1416988902}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc1cf45624d865e4a95138d5064421c0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.Pushable
+  config: {fileID: 11400000, guid: 5ab344e124ff4b379c2bd00a47160004, type: 2}
 --- !u!1 &1485021860
 GameObject:
   m_ObjectHideFlags: 0
@@ -2427,7 +2491,8 @@ GameObject:
   - component: {fileID: 1558976118}
   - component: {fileID: 1558976117}
   - component: {fileID: 1558976116}
-  m_Layer: 0
+  - component: {fileID: 1558976123}
+  m_Layer: 8
   m_Name: Light Physics
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2458,12 +2523,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9cd33df7834a64f4a82098acbd0b3244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.GripBlock
-  prompt: 'E: interact'
-  onInteract:
-    m_PersistentCalls:
-      m_Calls: []
-  config: {fileID: 11400000, guid: 6fd4628ae6b6ecd4caf9c3e8770d49d2, type: 2}
-  dialogueRunner: {fileID: 746459645}
 --- !u!54 &1558976118
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -2516,7 +2575,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2585,6 +2644,19 @@ Transform:
   - {fileID: 1957096320}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1558976123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1558976115}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc1cf45624d865e4a95138d5064421c0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.Pushable
+  config: {fileID: 11400000, guid: 5ab344e124ff4b379c2bd00a47160003, type: 2}
 --- !u!1 &1692282529
 GameObject:
   m_ObjectHideFlags: 0

@@ -72,6 +72,8 @@ namespace Game.Core
         void Save()
         {
             if (!initialized || !enabled) return;
+            player.ReleasePushableForSave();
+            respawnManager.CaptureSafePositionAfterInteractionRelease();
             respawnManager.TryGetSafePosition(out var safePosition);
             var data = new SaveData
             {
