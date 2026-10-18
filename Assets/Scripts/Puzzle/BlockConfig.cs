@@ -15,6 +15,8 @@ namespace Game.Puzzle
         [Min(0.01f)] public float snapDuration = 0.2f;
         [Min(0.01f)] public float speedScale = 1f;
         [Min(0.01f)] public float maxMoveSpeed = 2f;
+        [Min(0.01f)] public float gripAcceleration = 8f;
+        [Min(0.01f)] public float gripDeceleration = 12f;
         public AxisLockMode axisLockMode = AxisLockMode.Free;
         public bool snapToGrid;
         public bool devDebug;

@@ -25,7 +25,7 @@
 | type | example | interaction | tuning |
 |---|---|---|---|
 | Carryable | canister / ball | E pick up and drop; F throw | `CarryConfig` |
-| Grab-and-move block | greybox cube | E grip; move to push/pull | `BlockConfig` |
+| Grab-and-move block | greybox cube | E snaps player into a push stance; movement turns the upright block with the player and moves the pair together; E releases | `BlockConfig` |
 
 ## Logs
 | id | author | text | location |

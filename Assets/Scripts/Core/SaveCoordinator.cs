@@ -19,6 +19,8 @@ namespace Game.Core
         {
             GameState.OnFlagSet += SaveOnFlagSet;
             if (respawnManager != null) respawnManager.OnAreaChanged += SaveOnAreaChanged;
+            if (initialized && player != null && player.Inventory != null)
+                player.Inventory.OnChanged += SaveOnLoadoutChanged;
         }
 
         void OnDisable()

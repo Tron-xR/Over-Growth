@@ -19,6 +19,7 @@ namespace Game.Player
         float dashReadyAt;
         bool dashing;
         float verticalVelocity;
+        HorizontalSpeed horizontalSpeed;
         Coroutine dashRoutine;
         float carrySpeedMultiplier = 1f;
         Game.Puzzle.PushPullBlock grippedBlock;
@@ -33,7 +34,15 @@ namespace Game.Player
         public bool ControlEnabled => !controlLocks.IsLocked;
         public bool IsGrounded => cc != null && cc.isGrounded;
 
-        public void AddLock(string reason) => controlLocks.Add(reason);
+        public void AddLock(string reason)
+        {
+            if (!controlLocks.Add(reason)) return;
+            horizontalSpeed = new HorizontalSpeed(0f, 0f);
+            if (dashRoutine == null) return;
+            StopCoroutine(dashRoutine);
+            dashRoutine = null;
+            dashing = false;
+        }
         public void RemoveLock(string reason) => controlLocks.Remove(reason);
         public void SetCarrySpeedMultiplier(float multiplier) => carrySpeedMultiplier = Mathf.Clamp(multiplier, 0.1f, 1f);
 
@@ -55,6 +64,10 @@ namespace Game.Player
 
         void OnDisable()
         {
+            if (dashRoutine != null) StopCoroutine(dashRoutine);
+            dashRoutine = null;
+            dashing = false;
+            horizontalSpeed = new HorizontalSpeed(0f, 0f);
             if (dash != null) dash.action.performed -= OnDash;
             if (move != null && move.action != null) move.action.Disable();
             if (run != null && run.action != null) run.action.Disable();
@@ -68,7 +81,12 @@ namespace Game.Player
 
         void Update()
         {
-            if (!ControlEnabled || dashing) return;
+            if (!ControlEnabled)
+            {
+                horizontalSpeed = new HorizontalSpeed(0f, 0f);
+                return;
+            }
+            if (dashing) return;
 
             Vector2 in2 = MoveInput;
             if (grippedBlock != null)
@@ -78,15 +96,16 @@ namespace Game.Player
                 return;
             }
 
-            Vector3 dir = new Vector3(in2.x, 0f, in2.y);
-            bool moving = dir.sqrMagnitude > 0.01f;
+            float speed = (run.action.IsPressed() ? stats.runSpeed : stats.walkSpeed) * Loadout.SpeedMultiplier * carrySpeedMultiplier;
+            HorizontalSpeed targetSpeed = MovementResponse.NormalizeInput(in2.x, in2.y, stats.inputDeadzone, speed);
+            horizontalSpeed = MovementResponse.Approach(horizontalSpeed, targetSpeed, stats.acceleration, stats.deceleration, Time.deltaTime);
+            bool moving = horizontalSpeed.X * horizontalSpeed.X + horizontalSpeed.Y * horizontalSpeed.Y > 0.0001f;
             bool running = run.action.IsPressed();
 
-            float speed = (running ? stats.runSpeed : stats.walkSpeed) * Loadout.SpeedMultiplier * carrySpeedMultiplier;
             if (moving)
             {
-                dir.Normalize();
-                cc.Move(dir * speed * Time.deltaTime);
+                Vector3 dir = new Vector3(horizontalSpeed.X, 0f, horizontalSpeed.Y).normalized;
+                cc.Move(new Vector3(horizontalSpeed.X, 0f, horizontalSpeed.Y) * Time.deltaTime);
                 Quaternion target = Quaternion.LookRotation(dir);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, target, stats.turnSpeed * Time.deltaTime);
             }
@@ -104,6 +123,7 @@ namespace Game.Player
         void OnDash(InputAction.CallbackContext _)
         {
             if (!ControlEnabled || dashing || grippedBlock != null || Time.time < dashReadyAt || battery.Current < stats.dashBatteryCost * Loadout.PowerDrainMultiplier) return;
+            horizontalSpeed = new HorizontalSpeed(0f, 0f);
             dashRoutine = StartCoroutine(DashRoutine());
         }
 
@@ -147,6 +167,7 @@ namespace Game.Player
             if (dashRoutine != null) StopCoroutine(dashRoutine);
             dashRoutine = null;
             dashing = false;
+            horizontalSpeed = new HorizontalSpeed(0f, 0f);
             verticalVelocity = 0f;
             cc.enabled = false;
             transform.SetPositionAndRotation(position, rotation);

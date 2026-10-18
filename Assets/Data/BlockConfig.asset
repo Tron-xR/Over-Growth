@@ -20,6 +20,8 @@ MonoBehaviour:
   snapDuration: 0.2
   speedScale: 1
   maxMoveSpeed: 2
+  gripAcceleration: 8
+  gripDeceleration: 12
   axisLockMode: 0
   snapToGrid: 0
   gridSize: 1

@@ -24,7 +24,7 @@ namespace Game.Puzzle
         PlayerController grippedPlayer;
         Vector3 gripNormal;
         Vector3 gripBlockTargetPosition;
-        Vector3 gripOffset;
+        Vector3 gripOffsetLocal;
         Quaternion gripRotation;
         Vector3 debugSocket;
         Vector3 playerSweepStart, playerSweepEnd, playerSweepSize;
@@ -32,6 +32,7 @@ namespace Game.Puzzle
         bool wasBlocked;
         bool collisionIgnored;
         Coroutine snapRoutine;
+        Vector3 gripVelocity;
 
         public bool IsGripping => gripping;
         public bool DevDebug => config != null && config.devDebug;
@@ -70,11 +71,6 @@ namespace Game.Puzzle
 
             Vector3 localPlayer = transform.InverseTransformPoint(player.transform.position) - blockCollider.center;
             GripFace gripFace = PushPullLogic.ChooseGripFace(localPlayer.x, localPlayer.z);
-            float socketScale = Mathf.Max(0.0001f, Mathf.Abs(gripFace == GripFace.PositiveX || gripFace == GripFace.NegativeX
-                ? transform.lossyScale.x : transform.lossyScale.z));
-            PushPullLogic.GripSocketOffset(gripFace, blockCollider.size.x * 0.5f,
-                blockCollider.size.z * 0.5f, player.CharacterRadius / socketScale, config.socketGap / socketScale,
-                out float socketX, out float socketZ);
             Vector3 localNormal = gripFace switch
             {
                 GripFace.PositiveX => Vector3.right,
@@ -83,21 +79,25 @@ namespace Game.Puzzle
                 _ => Vector3.back
             };
             gripNormal = transform.TransformDirection(localNormal).normalized;
-            Vector3 localSocket = blockCollider.center + new Vector3(socketX, 0f, socketZ);
-            Vector3 targetPosition = transform.TransformPoint(localSocket);
+            gripRotation = Quaternion.LookRotation(-gripNormal, Vector3.up);
+            Vector3 targetPosition = body.position + gripNormal *
+                (Mathf.Max(blockCollider.bounds.extents.x, blockCollider.bounds.extents.z) + player.CharacterRadius + config.socketGap);
             targetPosition.y = player.transform.position.y;
             debugSocket = targetPosition;
-            Quaternion targetRotation = Quaternion.LookRotation(-gripNormal, Vector3.up);
+            Quaternion targetRotation = gripRotation;
 
             originalKinematic = body.isKinematic;
             body.isKinematic = true;
             body.constraints = originalConstraints | RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.None;
-            gripRotation = body.rotation;
+            body.rotation = gripRotation;
+            transform.rotation = gripRotation;
+            Physics.SyncTransforms();
             var controller = player.GetComponent<CharacterController>();
             Physics.IgnoreCollision(controller, blockCollider, true);
             collisionIgnored = true;
             gripBlockTargetPosition = body.position;
+            gripVelocity = Vector3.zero;
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             gripping = true;
@@ -124,7 +124,7 @@ namespace Game.Puzzle
             }
             player.MoveWhileLocked(targetPosition, targetRotation);
             gripBlockTargetPosition = body.position;
-            gripOffset = PushPullLogic.GripOffset(player.transform.position, body.position);
+            gripOffsetLocal = Quaternion.Inverse(gripRotation) * (player.transform.position - body.position);
             debugSocket = player.transform.position;
             snapInProgress = false;
             snapRoutine = null;
@@ -136,25 +136,30 @@ namespace Game.Puzzle
             if (!gripping || snapInProgress || player != grippedPlayer) return false;
             bool axisLock = config.axisLockMode == AxisLockMode.GripAxisOnly;
             GripDelta movement = PushPullLogic.ProjectMovement(input.x, input.y, gripNormal.x, gripNormal.z, axisLock);
-            Vector2 direction = new Vector2(movement.X, movement.Z);
-            if (direction.sqrMagnitude < 0.0001f) return false;
-
             float speed = PushPullLogic.PushSpeed(player.Loadout?.PushPullForce ?? 1f, config.mass) * config.speedScale;
             if (speed <= 0f)
             {
                 ShowHeavyThoughtOnce();
+                gripVelocity = PushPullLogic.ApproachGripVelocity(gripVelocity, Vector3.zero, config.gripDeceleration, deltaTime);
                 return false;
             }
 
-            direction = direction.normalized * Mathf.Min(speed, config.maxMoveSpeed) * deltaTime;
-            GripDelta resolved = PushPullLogic.ResolveDeltaPerAxis(direction.x, direction.y, (x, z) =>
+            Vector3 inputDirection = new Vector3(movement.X, 0f, movement.Z);
+            if (inputDirection.sqrMagnitude > 1f) inputDirection.Normalize();
+            Vector3 desiredVelocity = inputDirection * Mathf.Min(speed, config.maxMoveSpeed);
+            float response = desiredVelocity.sqrMagnitude > gripVelocity.sqrMagnitude ? config.gripAcceleration : config.gripDeceleration;
+            gripVelocity = PushPullLogic.ApproachGripVelocity(gripVelocity, desiredVelocity, response, deltaTime);
+            Vector3 intendedDelta = gripVelocity * deltaTime;
+            if (intendedDelta.sqrMagnitude < 0.000001f) return false;
+            Quaternion targetRotation = gripRotation;
+            GripDelta resolved = PushPullLogic.ResolveDeltaPerAxis(intendedDelta.x, intendedDelta.z, (x, z) =>
             {
-                Vector3 offset = new Vector3(x, 0f, 0f);
-                Vector3 step = new Vector3(0f, 0f, z);
-                return IsPathBlocked(offset, step, player);
+                Vector3 playerDelta = new Vector3(x, 0f, z);
+                Vector3 targetBlock = PushPullLogic.GripBlockPosition(player.transform.position + playerDelta, targetRotation, gripOffsetLocal);
+                return IsPathBlocked(playerDelta, targetBlock, targetRotation, player);
             });
             Vector3 intended = new Vector3(resolved.X, 0f, resolved.Z);
-            if (resolved.X != direction.x || resolved.Z != direction.y)
+            if (Mathf.Abs(resolved.X - intendedDelta.x) > 0.0001f || Mathf.Abs(resolved.Z - intendedDelta.z) > 0.0001f)
             {
                 if (!wasBlocked && DevDebug) Debug.Log($"Grip blocked: {name}", this);
                 wasBlocked = true;
@@ -162,9 +167,23 @@ namespace Game.Puzzle
             else wasBlocked = false;
             if (intended.sqrMagnitude < 0.000001f) return false;
 
+            Vector3 playerStart = player.transform.position;
             Vector3 actual = player.MoveForGrip(intended);
             if (actual.sqrMagnitude < 0.000001f) return false;
-            gripBlockTargetPosition = PushPullLogic.GripBlockPosition(player.transform.position, gripOffset);
+            Vector3 targetBlockPosition = PushPullLogic.GripBlockPosition(player.transform.position, targetRotation, gripOffsetLocal);
+            if (IsPathBlocked(Vector3.zero, targetBlockPosition, targetRotation, player))
+            {
+                player.MoveWhileLocked(playerStart, player.transform.rotation);
+                gripVelocity = Vector3.zero;
+                if (!wasBlocked && DevDebug) Debug.Log($"Grip blocked: {name}", this);
+                wasBlocked = true;
+                return false;
+            }
+
+            gripBlockTargetPosition = targetBlockPosition;
+            gripRotation = targetRotation;
+            player.MoveWhileLocked(player.transform.position, gripRotation);
+            body.rotation = gripRotation;
             debugSocket = player.transform.position;
             body.position = gripBlockTargetPosition;
             transform.SetPositionAndRotation(gripBlockTargetPosition, gripRotation);
@@ -172,33 +191,47 @@ namespace Game.Puzzle
             return true;
         }
 
-        bool IsPathBlocked(Vector3 startOffset, Vector3 delta, PlayerController player)
+        bool IsPathBlocked(Vector3 playerDelta, Vector3 targetBlockPosition, Quaternion targetBlockRotation, PlayerController player)
         {
-            float distance = delta.magnitude;
-            if (distance <= 0f) return false;
+            Vector3 blockDelta = targetBlockPosition - gripBlockTargetPosition;
             Bounds bounds = blockCollider.bounds;
-            Vector3 targetCenter = gripBlockTargetPosition + (bounds.center - body.position);
-            blockSweepStart = targetCenter + startOffset;
-            blockSweepEnd = blockSweepStart + delta;
+            Vector3 localCenterOffset = Quaternion.Inverse(body.rotation) * (bounds.center - body.position);
+            Vector3 targetCenter = targetBlockPosition + targetBlockRotation * localCenterOffset;
+            blockSweepStart = bounds.center;
+            blockSweepEnd = targetCenter;
             blockSweepSize = bounds.extents * 2f;
-            foreach (var hit in Physics.BoxCastAll(targetCenter + startOffset, bounds.extents - Vector3.one * 0.01f,
-                         delta / distance, transform.rotation, distance + 0.01f, Physics.DefaultRaycastLayers,
-                         QueryTriggerInteraction.Ignore))
+            float blockDistance = blockDelta.magnitude;
+            if (blockDistance > 0f)
             {
-                if (hit.collider == null || hit.collider == blockCollider || hit.collider.transform.IsChildOf(transform) ||
-                    hit.collider.transform == player.transform || hit.collider.transform.IsChildOf(player.transform)) continue;
-                if (hit.distance < distance - 0.01f) return true;
+                foreach (var hit in Physics.BoxCastAll(bounds.center, bounds.extents - Vector3.one * 0.01f,
+                             blockDelta / blockDistance, transform.rotation, blockDistance + 0.01f, Physics.DefaultRaycastLayers,
+                             QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider == null || hit.collider == blockCollider || hit.collider.transform.IsChildOf(transform) ||
+                        hit.collider.transform == player.transform || hit.collider.transform.IsChildOf(player.transform)) continue;
+                    if (hit.distance < blockDistance - 0.01f) return true;
+                }
             }
+
+            Vector3 centerOffset = Vector3.Scale(blockCollider.center, transform.lossyScale);
+            Vector3 halfExtents = Vector3.Scale(blockCollider.size * 0.5f, transform.lossyScale) - Vector3.one * 0.01f;
+            foreach (var overlap in Physics.OverlapBox(targetBlockPosition + targetBlockRotation * centerOffset,
+                         halfExtents, targetBlockRotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (overlap != blockCollider && !overlap.transform.IsChildOf(transform) &&
+                    overlap.transform != player.transform && !overlap.transform.IsChildOf(player.transform)) return true;
+
+            float distance = playerDelta.magnitude;
+            if (distance <= 0f) return false;
             CharacterController capsule = player.GetComponent<CharacterController>();
-            Vector3 center = player.transform.TransformPoint(capsule.center) + startOffset + Vector3.up * 0.02f;
+            Vector3 center = player.transform.TransformPoint(capsule.center) + Vector3.up * 0.02f;
             float radius = capsule.radius * Mathf.Max(player.transform.lossyScale.x, player.transform.lossyScale.z);
             float halfSegment = Mathf.Max(0f, capsule.height * player.transform.lossyScale.y * 0.5f - radius);
             Vector3 top = center + Vector3.up * halfSegment;
             Vector3 bottom = center - Vector3.up * halfSegment;
             playerSweepStart = center;
-            playerSweepEnd = center + delta;
+            playerSweepEnd = center + playerDelta;
             playerSweepSize = new Vector3(radius * 2f, capsule.height, radius * 2f);
-            foreach (var hit in Physics.CapsuleCastAll(top, bottom, radius - 0.01f, delta / distance,
+            foreach (var hit in Physics.CapsuleCastAll(top, bottom, radius - 0.01f, playerDelta / distance,
                          distance + 0.01f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider == null || hit.collider.transform == player.transform || hit.collider.transform.IsChildOf(player.transform) ||
@@ -265,6 +298,7 @@ namespace Game.Puzzle
             }
             grippedPlayer = null;
             gripping = false;
+            gripVelocity = Vector3.zero;
             if (DevDebug) Debug.Log($"Grip stopped: {name}", this);
         }
 

@@ -66,7 +66,6 @@ namespace Game.Puzzle
 
         void OnGUI()
         {
-            if (!DevDebugEnabled) return;
             string prompt = state.State switch
             {
                 ObjectInteractionState.Carrying => "E: drop    F: throw",
@@ -75,7 +74,7 @@ namespace Game.Puzzle
             };
             if (!string.IsNullOrEmpty(prompt))
                 GUI.Label(new Rect(Screen.width * 0.2f, Screen.height - 90f, Screen.width * 0.6f, 48f), prompt, promptStyle);
-            GUI.Label(new Rect(16f, 16f, 260f, 48f), state.State.ToString(), promptStyle);
+            if (DevDebugEnabled) GUI.Label(new Rect(16f, 16f, 260f, 48f), state.State.ToString(), promptStyle);
         }
 
         bool DevDebugEnabled

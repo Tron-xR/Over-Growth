@@ -22,22 +22,29 @@ namespace Game.Senses
         ColorAdjustments colorAdjustments;
         float clearAperture, clearVignette, clearExposure;
         Coroutine fade;
+        Coroutine initialization;
         bool initialized;
+        bool ownsControlLock;
 
-        void Awake()
+        void OnEnable()
         {
-            if (player != null) player.AddLock(ControlLock);
+            GameState.OnFlagSet += OnFlagSet;
+            initialization = StartCoroutine(Initialize());
         }
-
-        void OnEnable() => GameState.OnFlagSet += OnFlagSet;
 
         void OnDisable()
         {
             GameState.OnFlagSet -= OnFlagSet;
+            if (initialization != null) StopCoroutine(initialization);
             if (fade != null) StopCoroutine(fade);
+            initialization = null;
+            fade = null;
+            initialized = false;
+            if (depthOfField != null && vignette != null && colorAdjustments != null) SetSight(1f);
+            ReleaseControlLock();
         }
 
-        IEnumerator Start()
+        IEnumerator Initialize()
         {
             if (player == null || volume == null || volume.profile == null)
             {
@@ -46,17 +53,27 @@ namespace Game.Senses
                 yield break;
             }
 
+            if (!CacheProfile())
+            {
+                enabled = false;
+                yield break;
+            }
+
+            player.AddLock(ControlLock);
+            ownsControlLock = true;
             yield return null; // SaveCoordinator restores flags in Start.
             initialized = true;
-            player.AddLock(ControlLock);
-            if (!CacheProfile()) yield break;
 
             if (GameState.Has(SightFlag))
             {
                 SetSight(1f);
-                player.RemoveLock(ControlLock);
+                ReleaseControlLock();
             }
-            else if (SightFadeState.CanBegin(GameState.Has(IntroDoneFlag), GameState.Has(SightFlag))) BeginFade();
+            else
+            {
+                if (SightFadeState.CanBegin(GameState.Has(IntroDoneFlag), false)) BeginFade();
+            }
+            initialization = null;
         }
 
         void OnFlagSet(string flag)
@@ -68,7 +85,7 @@ namespace Game.Senses
                 if (fade != null) StopCoroutine(fade);
                 fade = null;
                 SetSight(1f);
-                player.RemoveLock(ControlLock);
+                ReleaseControlLock();
             }
         }
 
@@ -112,8 +129,15 @@ namespace Game.Senses
             }
 
             GameState.Set(SightFlag);
-            player.RemoveLock(ControlLock);
+            ReleaseControlLock();
             fade = null;
+        }
+
+        void ReleaseControlLock()
+        {
+            if (!ownsControlLock) return;
+            player?.RemoveLock(ControlLock);
+            ownsControlLock = false;
         }
 
         void SetSight(float progress)
