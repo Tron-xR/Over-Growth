@@ -115,6 +115,37 @@ namespace Game.Parts.Tests
         }
 
         [Test]
+        public void GripVelocityBuildsAndReleasesInsteadOfChangingInstantly()
+        {
+            Vector3 moving = PushPullLogic.ApproachGripVelocity(Vector3.zero, Vector3.forward * 2f, 8f, 0.1f);
+            Vector3 slowing = PushPullLogic.ApproachGripVelocity(moving, Vector3.zero, 12f, 0.1f);
+            Assert.That(moving.magnitude, Is.EqualTo(0.8f).Within(0.0001f));
+            Assert.That(slowing.magnitude, Is.EqualTo(0f).Within(0.0001f));
+        }
+
+        [Test]
+        public void GripOffsetKeepsTheSocketFixedWhileThePairMovesDiagonally()
+        {
+            Vector3 offset = new Vector3(0.7f, 0.5f, -0.8f);
+            Quaternion gripFacing = Quaternion.Euler(0f, 35f, 0f);
+            Vector3 player = new Vector3(2f, 1f, 3f);
+            Vector3 block = PushPullLogic.GripBlockPosition(player, gripFacing, offset);
+            Vector3 movedPlayer = player + new Vector3(1f, 0f, 1f);
+            Vector3 movedBlock = PushPullLogic.GripBlockPosition(movedPlayer, gripFacing, offset);
+            Assert.That(movedBlock - movedPlayer, Is.EqualTo(block - player));
+        }
+
+        [Test]
+        public void LocalGripSocketUsesBlockOrientation()
+        {
+            Vector3 localSocket = new Vector3(0f, 0.5f, -0.75f);
+            Quaternion rotation = Quaternion.Euler(0f, 90f, 0f);
+            Vector3 player = new Vector3(3f, 1f, 2f);
+            Vector3 block = PushPullLogic.GripBlockPosition(player, rotation, localSocket);
+            Assert.That(Vector3.Distance(Quaternion.Inverse(rotation) * (player - block), localSocket), Is.LessThan(0.0001f));
+        }
+
+        [Test]
         public void GripDeltaResolutionTestsEachAxisAndSlidesAlongTheFreeAxis()
         {
             var xBlocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f);
@@ -132,9 +163,9 @@ namespace Game.Parts.Tests
 
         [TestCase(1, 0, 7, 1, 1, 99, true)]
         [TestCase(1, 1, 7, 1, 0, 1, false)]
-        [TestCase(1, 3, 4, 1, 3, true)]
-        [TestCase(1, 3, 9, 1, 3, false)]
-        [TestCase(0.5f, 2, 99, 1, 0, true)]
+        [TestCase(1, 3, 4, 1, 3, 5, true)]
+        [TestCase(1, 3, 9, 1, 3, 5, false)]
+        [TestCase(0.5f, 2, 99, 1, 0, 1, true)]
         public void CandidateTieBreakUsesBlockPriorityThenInstanceId(float distance, int priority, int id,
             float bestDistance, int bestPriority, int bestId, bool expected)
         {

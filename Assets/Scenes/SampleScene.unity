@@ -382,8 +382,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.CameraRig.FixedFollowCamera
   target: {fileID: 1248379803}
-  offset: {x: 0, y: 10, z: -7}
-  smoothTime: 0.15
+  config: {fileID: 11400000, guid: b50af6cd0a1b41d8bb95c52ce70b36fa, type: 2}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -561,7 +560,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee9bef1a98be7f34c8f605b8956a1bd8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.Interactable
-  prompt: Interact
+  prompt: E: open
   onInteract:
     m_PersistentCalls:
       m_Calls:
@@ -1207,7 +1206,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PlayerInteractor
   interact: {fileID: 11400000, guid: 090fce51e9ca83e4bb6d9f0aae10c2fc, type: 2}
-  throwAction: {fileID: 0}
+  throwAction: {fileID: 11400000, guid: 2c07592fbe9f4914a6f8ad960a05fce2, type: 2}
 --- !u!1 &1282544900
 GameObject:
   m_ObjectHideFlags: 0

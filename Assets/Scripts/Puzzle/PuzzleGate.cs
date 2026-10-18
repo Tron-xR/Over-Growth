@@ -29,6 +29,7 @@ namespace Game.Puzzle
         void OnDisable()
         {
             if (thoughtRoutine != null) StopCoroutine(thoughtRoutine);
+            thoughtRoutine = null;
             ClearThought();
         }
 

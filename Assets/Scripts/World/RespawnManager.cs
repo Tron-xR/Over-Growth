@@ -14,11 +14,13 @@ namespace Game.World
         [SerializeField] PlayerController player;
         [SerializeField] RespawnConfig config;
         [SerializeField] CanvasGroup fade;
-        [SerializeField, Min(0f)] float fadeSeconds = 1f;
         [SerializeField] string currentAreaId = "room";
         readonly Dictionary<string, RespawnPoint> points = new Dictionary<string, RespawnPoint>();
         Coroutine respawnRoutine;
         bool respawning;
+        bool missingRespawnPointWarningLogged;
+        Vector3 sceneStartPosition;
+        Quaternion sceneStartRotation;
         readonly SafePositionTracker safePosition = new SafePositionTracker();
         public string CurrentAreaId => currentAreaId;
         public float KillY => config != null ? config.killY : float.NegativeInfinity;
@@ -26,6 +28,11 @@ namespace Game.World
 
         void Awake()
         {
+            if (player != null)
+            {
+                sceneStartPosition = player.transform.position;
+                sceneStartRotation = player.transform.rotation;
+            }
             foreach (var p in FindObjectsOfType<RespawnPoint>()) points[p.areaId] = p;
             ResetSafePosition();
         }
@@ -40,6 +47,11 @@ namespace Game.World
             if (battery != null) battery.OnDepleted -= HandleDepleted;
             if (respawnRoutine != null) StopCoroutine(respawnRoutine);
             player?.RemoveLock(ControlLock);
+            if (fade != null)
+            {
+                fade.alpha = 0f;
+                fade.blocksRaycasts = false;
+            }
             respawnRoutine = null;
             respawning = false;
         }
@@ -56,6 +68,7 @@ namespace Game.World
             if (string.IsNullOrEmpty(areaId) || !points.ContainsKey(areaId)) return false;
             if (currentAreaId == areaId) return true;
             currentAreaId = areaId;
+            missingRespawnPointWarningLogged = false;
             ResetSafePosition();
             OnAreaChanged?.Invoke(areaId);
             return true;
@@ -65,6 +78,8 @@ namespace Game.World
         {
             if (points.TryGetValue(CurrentAreaId ?? "", out var point))
                 safePosition.Reset(point.transform.position.x, point.transform.position.y, point.transform.position.z);
+            else
+                ResetSafePosition(sceneStartPosition);
         }
 
         void HandleDepleted() => BeginRespawn(true);
@@ -80,9 +95,7 @@ namespace Game.World
         {
             player.AddLock(ControlLock);
             yield return FadeTo(1f);
-            if (points.TryGetValue(CurrentAreaId ?? "", out var p))
-                player.Teleport(p.transform.position, p.transform.rotation);
-            else Debug.LogError($"No RespawnPoint registered for area '{CurrentAreaId}'.", this);
+            TeleportToCurrentRespawnPoint();
             if (refillBattery) battery.Refill();
             yield return FadeTo(0f);
             player.RemoveLock(ControlLock);
@@ -97,7 +110,7 @@ namespace Game.World
                 position = new Vector3(x, y, z);
                 return true;
             }
-            position = GetCurrentRespawnPoint().transform.position;
+            position = points.TryGetValue(CurrentAreaId ?? "", out var point) ? point.transform.position : sceneStartPosition;
             return false;
         }
 
@@ -109,9 +122,20 @@ namespace Game.World
 
         public void TeleportToCurrentRespawnPoint()
         {
-            var point = GetCurrentRespawnPoint();
-            player.Teleport(point.transform.position, point.transform.rotation);
-            ResetSafePosition(point.transform.position);
+            if (points.TryGetValue(CurrentAreaId ?? "", out var point))
+            {
+                player.Teleport(point.transform.position, point.transform.rotation);
+                ResetSafePosition(point.transform.position);
+                return;
+            }
+
+            if (!missingRespawnPointWarningLogged)
+            {
+                Debug.LogWarning($"No RespawnPoint is registered for area '{CurrentAreaId}'; using the scene start position.", this);
+                missingRespawnPointWarningLogged = true;
+            }
+            player.Teleport(sceneStartPosition, sceneStartRotation);
+            ResetSafePosition(sceneStartPosition);
         }
 
         public void RestorePlayerPosition(Vector3 position)
@@ -124,6 +148,7 @@ namespace Game.World
 
         System.Collections.IEnumerator FadeTo(float target)
         {
+            float fadeSeconds = config.fadeSeconds;
             if (fade == null) { yield return new WaitForSecondsRealtime(fadeSeconds); yield break; }
             fade.blocksRaycasts = true;
             float start = fade.alpha;

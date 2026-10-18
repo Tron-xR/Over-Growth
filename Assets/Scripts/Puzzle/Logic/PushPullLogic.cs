@@ -64,6 +64,9 @@ namespace Game.Puzzle.Logic
             return new GripDelta(normalX * projected, normalZ * projected);
         }
 
+        public static Vector3 ApproachGripVelocity(Vector3 current, Vector3 desired, float acceleration, float deltaTime) =>
+            Vector3.MoveTowards(current, desired, Math.Max(0f, acceleration) * Math.Max(0f, deltaTime));
+
         public static bool IsBetterCandidate(float distance, int priority, int instanceId,
             float bestDistance, int bestPriority, int bestInstanceId) =>
             distance < bestDistance || (distance == bestDistance &&
@@ -72,6 +75,9 @@ namespace Game.Puzzle.Logic
         public static Vector3 GripOffset(Vector3 playerPosition, Vector3 blockPosition) => blockPosition - playerPosition;
 
         public static Vector3 GripBlockPosition(Vector3 playerPosition, Vector3 gripOffset) => playerPosition + gripOffset;
+
+        public static Vector3 GripBlockPosition(Vector3 playerPosition, Quaternion blockRotation, Vector3 localGripOffset) =>
+            playerPosition - blockRotation * localGripOffset;
 
         public static GripDelta ResolveDeltaPerAxis(float x, float z, Func<float, float, bool> blocked)
         {

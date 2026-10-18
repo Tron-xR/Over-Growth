@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: RespawnConfig
   m_EditorClassIdentifier: Assembly-CSharp::Game.World.RespawnConfig
   killY: -5
+  fadeSeconds: 1

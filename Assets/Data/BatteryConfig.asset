@@ -16,3 +16,8 @@ MonoBehaviour:
   baseDrainPerSecond: 0.5
   runDrainMultiplier: 1.8
   idleDrainPerSecond: 0.02
+  lowBatteryThreshold: 0.2
+  lowBatteryColor: {r: 1, g: 0.25, b: 0.18, a: 1}
+  refillFeedbackColor: {r: 0.4, g: 1, b: 0.75, a: 1}
+  refillFeedbackSeconds: 0.5
+  lowBatteryPulseSpeed: 3
