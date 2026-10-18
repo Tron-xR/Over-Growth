@@ -36,8 +36,8 @@ We take their feel, not their genre: this game is non-combat.
 | Readable gates | Interactable prompt + DialogueRunner thought line |
 
 ## Open design questions
-- Free-direction dragging (current) vs axis-locked pushing: free is more fluid, axis-locked makes puzzles easier to design and read. Decide per puzzle type; keep both behind BlockConfig.AxisLockMode.
-- Grid snap on release for pressure-plate puzzles (BlockConfig flag).
+- Free-direction dragging is the current grip behavior; keep the player and block in a fixed, upright pair.
+- Grid snap on release is optional through `GripConfig.snapToGrid` for pressure-plate puzzles.
 
 ## Study list (mechanics to learn from; study, do not copy code or assets)
 

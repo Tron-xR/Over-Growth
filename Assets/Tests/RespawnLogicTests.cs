@@ -15,6 +15,11 @@ namespace Game.Parts.Tests
         public void RespawnInProgressPreventsAnotherRespawn() =>
             Assert.That(RespawnLogic.ShouldRespawn(-10f, -5f, true), Is.False);
 
+        [TestCase(RespawnReason.KillPlane, "kill plane")]
+        [TestCase(RespawnReason.BatteryDepletion, "battery depletion")]
+        public void RespawnReasonsHaveReadableLabels(RespawnReason reason, string expected) =>
+            Assert.That(RespawnLogic.ReasonLabel(reason), Is.EqualTo(expected));
+
         [Test]
         public void SafePositionChangesOnlyWhenGroundedAndAboveKillY()
         {

@@ -22,14 +22,15 @@ namespace Game.Player
         HorizontalSpeed horizontalSpeed;
         Coroutine dashRoutine;
         float carrySpeedMultiplier = 1f;
-        Game.Puzzle.PushPullBlock grippedBlock;
+        Game.Puzzle.GripBlock grippedBlock;
 
         public PartInventory Inventory { get; private set; }
         public PartLoadout Loadout => Inventory?.Loadout;
         public Vector3 CarryHoldLocalPosition => stats.carryHoldLocalPosition;
         public float ThrowImpulse => stats.throwImpulse;
         public float ThrowLift => stats.throwLift;
-        public float CharacterRadius => cc != null ? cc.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z) : 0.35f;
+        public CharacterController CharacterController => cc != null ? cc : GetComponent<CharacterController>();
+        public float CharacterRadius => CharacterController.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
         public Vector2 MoveInput => move != null && move.action != null ? move.action.ReadValue<Vector2>() : Vector2.zero;
         public bool ControlEnabled => !controlLocks.IsLocked;
         public bool IsGrounded => cc != null && cc.isGrounded;
@@ -95,7 +96,6 @@ namespace Game.Player
                 battery.Tick(gripMoving, false, Time.deltaTime);
                 return;
             }
-
             float speed = (run.action.IsPressed() ? stats.runSpeed : stats.walkSpeed) * Loadout.SpeedMultiplier * carrySpeedMultiplier;
             HorizontalSpeed targetSpeed = MovementResponse.NormalizeInput(in2.x, in2.y, stats.inputDeadzone, speed);
             horizontalSpeed = MovementResponse.Approach(horizontalSpeed, targetSpeed, stats.acceleration, stats.deceleration, Time.deltaTime);
@@ -127,10 +127,12 @@ namespace Game.Player
             dashRoutine = StartCoroutine(DashRoutine());
         }
 
-        public void SetGrippedBlock(Game.Puzzle.PushPullBlock block)
+        public void SetGrippedBlock(Game.Puzzle.GripBlock block)
         {
             grippedBlock = block;
         }
+
+        public void ReleaseGripForRespawn() => grippedBlock?.ReleaseForRespawn();
 
         public void MoveWhileLocked(Vector3 position, Quaternion rotation)
         {
@@ -144,6 +146,7 @@ namespace Game.Player
             if (cc == null || !cc.enabled) return Vector3.zero;
             Vector3 start = transform.position;
             cc.Move(delta);
+            ApplyGravity();
             return transform.position - start;
         }
 

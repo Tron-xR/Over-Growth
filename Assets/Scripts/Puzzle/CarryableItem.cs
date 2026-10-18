@@ -19,7 +19,7 @@ namespace Game.Puzzle
         Collider[][] ignoredPairs;
 
         public float Mass => config != null ? config.mass : 0f;
-        public float CarrySpeedMultiplier => PushPullLogic.CarrySpeedMultiplier(Mass);
+        public float CarrySpeedMultiplier => CarryableLogic.CarrySpeedMultiplier(Mass);
 
         public bool CanPickUp(PlayerController player) => player != null && config != null && transform.parent == null &&
             (transform.position - player.transform.position).sqrMagnitude <= config.grabRange * config.grabRange;
@@ -85,14 +85,14 @@ namespace Game.Puzzle
                     float angle = i * Mathf.PI / 4f;
                     throwCandidates[i + 1] = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * config.dropSearchRadius;
                 }
-                if (!PushPullLogic.TryChooseFreeSpot(throwCandidates.Length,
+                if (!CarryableLogic.TryChooseFreeSpot(throwCandidates.Length,
                         i => TryPlaceAtFreePosition(throwCandidates[i], out throwCandidates[i]), out int throwIndex))
                     return KeepCarried(player);
 
                 transform.position = throwCandidates[throwIndex];
                 body.isKinematic = false;
                 body.useGravity = true;
-                float throwSpeed = PushPullLogic.ThrowSpeed(player.Loadout?.PushPullForce ?? 1f, Mass,
+                float throwSpeed = CarryableLogic.ThrowSpeed(player.Loadout?.PushPullForce ?? 1f, Mass,
                     config.throwSpeedScale, config.minThrowSpeed, config.maxThrowSpeed);
                 body.linearVelocity = forward.normalized * throwSpeed + Vector3.up * config.throwArc;
                 body.angularVelocity = Vector3.zero;
@@ -109,11 +109,11 @@ namespace Game.Puzzle
                 candidates[i + 1] = dropOrigin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * config.dropSearchRadius;
             }
 
-            if (!PushPullLogic.TryChooseFreeSpot(candidates.Length, candidateIndex =>
+            if (!CarryableLogic.TryChooseFreeSpot(candidates.Length, candidateIndex =>
             {
                 Vector3 candidate = candidates[candidateIndex];
                 if (!TryFindGround(player, candidate + Vector3.up * config.groundSearchDistance, config.groundSearchDistance * 2f, out var ground)) return false;
-                candidate.y = PushPullLogic.GroundSnapY(candidate.y, bounds.min.y - transform.position.y, ground.point.y, config.dropClearance);
+                candidate.y = CarryableLogic.GroundSnapY(candidate.y, bounds.min.y - transform.position.y, ground.point.y, config.dropClearance);
                 return TryPlaceAtFreePosition(candidate, out candidates[candidateIndex]);
             }, out int dropIndex)) return KeepCarried(player);
 
