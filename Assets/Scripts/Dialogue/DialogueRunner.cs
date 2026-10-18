@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Game.Dialogue
 {
-    public class DialogueRunner : MonoBehaviour
+    public class DialogueRunner : MonoBehaviour, IThoughtPresenter
     {
         [SerializeField] AudioSource audioSource;
 
@@ -36,6 +36,20 @@ namespace Game.Dialogue
                     yield break;
                 }
             }
+        }
+
+        public void ShowThought(string text)
+        {
+            var line = ScriptableObject.CreateInstance<DialogueLine>();
+            line.id = "thought.pushable_too_heavy";
+            line.text = text;
+            StartCoroutine(PlayAndDestroy(line));
+        }
+
+        IEnumerator PlayAndDestroy(DialogueLine line)
+        {
+            yield return Play(new DialogueSequence(new[] { line }));
+            Destroy(line);
         }
     }
 }

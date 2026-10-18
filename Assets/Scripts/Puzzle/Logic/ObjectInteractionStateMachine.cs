@@ -1,6 +1,6 @@
 namespace Game.Puzzle.Logic
 {
-    public enum ObjectInteractionState { Idle, Carrying, Gripping }
+    public enum ObjectInteractionState { Idle, Carrying }
 
     public sealed class ObjectInteractionStateMachine
     {

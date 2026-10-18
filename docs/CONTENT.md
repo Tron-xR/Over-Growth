@@ -25,7 +25,9 @@
 | type | example | interaction | tuning |
 |---|---|---|---|
 | Carryable | canister / ball | E pick up and drop; F throw | `CarryConfig` |
-| Grab-and-move block | greybox cube | E eases player to the nearest face socket; free ground movement carries the upright block at a fixed offset; E releases | `GripConfig` |
+| Push/pull block | greybox cube | Press E / Right Shoulder once to snap to the nearest local face and grip; press again to release. Forward/back moves the rigid pair and left/right swings it around the selected pivot | `PushableConfig` |
+
+`PushPullTestRoom` contains light and heavy kinematic/physics-driven comparisons: 0.8 kg blocks at 1×1×1 and 3.2 kg blocks at 1.5×1×1.5. All four use the Pushable layer and have separate `PushableConfig` assets.
 
 ## Logs
 | id | author | text | location |

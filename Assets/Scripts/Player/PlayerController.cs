@@ -22,7 +22,7 @@ namespace Game.Player
         HorizontalSpeed horizontalSpeed;
         Coroutine dashRoutine;
         float carrySpeedMultiplier = 1f;
-        Game.Puzzle.GripBlock grippedBlock;
+        Game.Puzzle.PushPullGrabber pushPullGrabber;
 
         public PartInventory Inventory { get; private set; }
         public PartLoadout Loadout => Inventory?.Loadout;
@@ -51,6 +51,7 @@ namespace Game.Player
         {
             cc = GetComponent<CharacterController>();
             battery = GetComponent<Battery>();
+            pushPullGrabber = GetComponent<Game.Puzzle.PushPullGrabber>();
             if (stats == null) { Debug.LogError("PlayerStats is required.", this); enabled = false; return; }
             Inventory = new PartInventory(stats.totalSlots);
             battery.Loadout = Loadout;
@@ -82,6 +83,11 @@ namespace Game.Player
 
         void Update()
         {
+            if (pushPullGrabber != null && pushPullGrabber.IsActive)
+            {
+                battery.Tick(pushPullGrabber.IsMoving, false, Time.deltaTime);
+                return;
+            }
             if (!ControlEnabled)
             {
                 horizontalSpeed = new HorizontalSpeed(0f, 0f);
@@ -90,12 +96,6 @@ namespace Game.Player
             if (dashing) return;
 
             Vector2 in2 = MoveInput;
-            if (grippedBlock != null)
-            {
-                bool gripMoving = grippedBlock.MoveGrip(this, in2, Time.deltaTime);
-                battery.Tick(gripMoving, false, Time.deltaTime);
-                return;
-            }
             float speed = (run.action.IsPressed() ? stats.runSpeed : stats.walkSpeed) * Loadout.SpeedMultiplier * carrySpeedMultiplier;
             HorizontalSpeed targetSpeed = MovementResponse.NormalizeInput(in2.x, in2.y, stats.inputDeadzone, speed);
             horizontalSpeed = MovementResponse.Approach(horizontalSpeed, targetSpeed, stats.acceleration, stats.deceleration, Time.deltaTime);
@@ -122,32 +122,23 @@ namespace Game.Player
 
         void OnDash(InputAction.CallbackContext _)
         {
-            if (!ControlEnabled || dashing || grippedBlock != null || Time.time < dashReadyAt || battery.Current < stats.dashBatteryCost * Loadout.PowerDrainMultiplier) return;
+            if (!ControlEnabled || dashing || (pushPullGrabber != null && pushPullGrabber.IsActive) || Time.time < dashReadyAt || battery.Current < stats.dashBatteryCost * Loadout.PowerDrainMultiplier) return;
             horizontalSpeed = new HorizontalSpeed(0f, 0f);
             dashRoutine = StartCoroutine(DashRoutine());
         }
 
-        public void SetGrippedBlock(Game.Puzzle.GripBlock block)
+        public void ReleaseGripForRespawn()
         {
-            grippedBlock = block;
+            pushPullGrabber?.ReleaseForRespawn();
         }
-
-        public void ReleaseGripForRespawn() => grippedBlock?.ReleaseForRespawn();
+        public void ReleasePushableForSave() => pushPullGrabber?.ReleaseForSave();
+        public void SpendPushBattery(float amount) => battery.Spend(amount * (Loadout?.PowerDrainMultiplier ?? 1f));
 
         public void MoveWhileLocked(Vector3 position, Quaternion rotation)
         {
             if (cc == null || !cc.enabled) return;
             cc.Move(position - transform.position);
             transform.rotation = rotation;
-        }
-
-        public Vector3 MoveForGrip(Vector3 delta)
-        {
-            if (cc == null || !cc.enabled) return Vector3.zero;
-            Vector3 start = transform.position;
-            cc.Move(delta);
-            ApplyGravity();
-            return transform.position - start;
         }
 
         IEnumerator DashRoutine()
