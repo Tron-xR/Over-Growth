@@ -114,6 +114,64 @@ namespace Game.Tests
             Assert.That(slowing, Is.LessThan(second));
         }
 
+        [TestCase(PushableFace.PositiveX)]
+        [TestCase(PushableFace.NegativeX)]
+        [TestCase(PushableFace.PositiveZ)]
+        [TestCase(PushableFace.NegativeZ)]
+        public void SocketUsesRadiusAndGapOnEveryFaceWithoutOverlap(PushableFace face)
+        {
+            const float radius = 0.5f;
+            const float gap = 0.2f;
+            NVector3 half = new NVector3(0.5f, 0.5f, 0.5f);
+            NVector3 point = PushPullLogic.SocketPosition(NVector3.Zero, NQuaternion.Identity, half, face, 0f, radius, gap);
+            NVector3 normal = PushPullLogic.FaceNormal(face);
+            float faceCoordinate = NVector3.Dot(PushPullLogic.FaceCenter(face, half), normal);
+            float capsuleSurface = NVector3.Dot(point, normal) - radius;
+
+            Assert.That(PushPullLogic.SocketDistance(face, half, radius, gap), Is.EqualTo(1.2f).Within(0.0001f));
+            Assert.That(capsuleSurface - faceCoordinate, Is.EqualTo(gap).Within(0.0001f));
+            Assert.That(PushPullLogic.HasSocketClearance(point, PushPullLogic.FaceCenter(face, half), normal, radius), Is.True);
+            Assert.That(PushPullLogic.HasSocketClearance(point - normal * (gap + 0.01f),
+                PushPullLogic.FaceCenter(face, half), normal, radius), Is.False);
+        }
+
+        [Test]
+        public void AxisLockedInputProjectsOntoFaceAxisAndHonorsRails()
+        {
+            NVector3 projected = PushPullLogic.ProjectAxisLockedInput(new NVector3(1f, 0f, 1f), NVector3.UnitZ, true, true);
+            NVector3 railed = PushPullLogic.ProjectAxisLockedInput(new NVector3(1f, 0f, 1f), NVector3.UnitX, false, true);
+            Assert.That(projected, Is.EqualTo(NVector3.UnitZ));
+            Assert.That(railed, Is.EqualTo(NVector3.Zero));
+        }
+
+        [Test]
+        public void PhysicsPlayerDeltaIsClampedAtConfiguredLag()
+        {
+            NVector3 capped = PushPullLogic.ClampDeltaByLag(new NVector3(0.1f, 0f, 0f), new NVector3(0.2f, 0f, 0f), 0.15f);
+            Assert.That(capped.X, Is.EqualTo(0.05f).Within(0.0001f));
+        }
+
+        [Test]
+        public void KinematicPairOffsetStaysConstantAfterEverySharedStep()
+        {
+            PairPose pair = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            NVector3 offset = pair.playerPosition - pair.objectPosition;
+            NVector3[] directions = { NVector3.UnitX, -NVector3.UnitX, NVector3.UnitZ, -NVector3.UnitZ };
+            foreach (NVector3 direction in directions)
+            for (int i = 0; i < 25; i++)
+            {
+                pair = PushPullLogic.Translate(pair, direction * 0.01f);
+                Assert.That(NVector3.Distance(pair.playerPosition - pair.objectPosition, offset), Is.LessThan(0.01f));
+            }
+        }
+
+        [Test]
+        public void GridSnapRoundsGroundAxesAndPreservesHeight()
+        {
+            Assert.That(PushPullLogic.SnapToGrid(new NVector3(1.24f, 2f, -0.76f), 0.5f),
+                Is.EqualTo(new NVector3(1f, 2f, -1f)));
+        }
+
         static PairPose IdentityPair() => new PairPose(NVector3.Zero, NQuaternion.Identity, NVector3.Zero, NQuaternion.Identity);
 
         sealed class FakeSweep : IPushPullSweep

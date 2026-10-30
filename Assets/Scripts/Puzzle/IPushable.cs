@@ -13,6 +13,7 @@ namespace Game.Puzzle
         bool IsGripping { get; }
         void BeginGrip(PushPullGrabber owner);
         void MoveTo(Pose pose, float deltaTime);
+        void SetPoseForRelease(Pose pose);
         void EndGrip(bool resetToStart);
     }
 }

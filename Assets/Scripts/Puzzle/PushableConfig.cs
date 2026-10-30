@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Game.Puzzle
 {
     public enum PushableMode { Kinematic, PhysicsDriven }
+    public enum PushableAxisMode { Free, AxisLocked }
     public enum RotationPivot { Player, ObjectCenter, ContactPoint }
     public enum GapEdgeBehavior { Stop, FallAndRelease }
 
@@ -10,9 +11,18 @@ namespace Game.Puzzle
     public sealed class PushableConfig : ScriptableObject
     {
         public PushableMode mode;
+        public PushableAxisMode axisMode = PushableAxisMode.AxisLocked;
         [Min(0.01f)] public float mass = 0.8f;
         [Min(0.1f)] public float grabRange = 1.7f;
-        [Min(0f)] public float gripDistance = 0.08f;
+        [Min(0f)] public float gripDistance = 0.2f;
+        [Min(0f)] public float maxLag = 0.15f;
+        [Min(0.01f)] public float gridSize = 1f;
+        public bool snapToGrid;
+        public bool allowWorldX = true;
+        public bool allowWorldZ = true;
+        public bool showGripFeedback = true;
+        public bool devDebug;
+        public Material feedbackMaterial;
         [Min(0f)] public float moveSpeed = 2.4f;
         [Min(0f)] public float speedMultiplier = 1f;
         [Min(0f)] public float acceleration = 2.5f;

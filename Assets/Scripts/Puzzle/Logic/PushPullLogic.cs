@@ -68,10 +68,55 @@ namespace Game.Puzzle.Logic
         public static Vector3 SocketPosition(Vector3 objectPosition, Quaternion objectRotation, Vector3 halfExtents,
             PushableFace face, float playerY, float playerRadius, float gripDistance)
         {
-            Vector3 local = FaceCenter(face, halfExtents) + FaceNormal(face) * (playerRadius + gripDistance);
+            Vector3 local = FaceNormal(face) * SocketDistance(face, halfExtents, playerRadius, gripDistance);
             Vector3 world = objectPosition + Vector3.Transform(local, objectRotation);
             world.Y = playerY;
             return world;
+        }
+
+        public static float SocketDistance(PushableFace face, Vector3 halfExtents, float playerRadius, float gap) =>
+            MathF.Abs(Vector3.Dot(FaceNormal(face), halfExtents)) + MathF.Max(0f, playerRadius) + MathF.Max(0f, gap);
+
+        public static bool HasSocketClearance(Vector3 playerCenter, Vector3 blockFaceCenter, Vector3 faceNormal, float playerRadius)
+        {
+            if (faceNormal.LengthSquared() < 0.000001f) return false;
+            return Vector3.Dot(playerCenter - blockFaceCenter, Vector3.Normalize(faceNormal)) >= MathF.Max(0f, playerRadius);
+        }
+
+        public static Vector3 ProjectAxisLockedInput(Vector3 input, Vector3 faceNormal, bool allowWorldX, bool allowWorldZ)
+        {
+            input.Y = 0f;
+            faceNormal.Y = 0f;
+            if (!allowWorldX) input.X = 0f;
+            if (!allowWorldZ) input.Z = 0f;
+            if (faceNormal.LengthSquared() < 0.000001f) return Vector3.Zero;
+            faceNormal = Vector3.Normalize(faceNormal);
+            return faceNormal * Vector3.Dot(input, faceNormal);
+        }
+
+        public static Vector3 ClampDeltaByLag(Vector3 currentLag, Vector3 requestedDelta, float maxLag)
+        {
+            maxLag = MathF.Max(0f, maxLag);
+            Vector3 end = currentLag + requestedDelta;
+            if (end.LengthSquared() <= maxLag * maxLag) return requestedDelta;
+
+            float a = Vector3.Dot(requestedDelta, requestedDelta);
+            if (a <= 0.0000001f) return Vector3.Zero;
+            float b = 2f * Vector3.Dot(currentLag, requestedDelta);
+            float c = Vector3.Dot(currentLag, currentLag) - maxLag * maxLag;
+            float discriminant = b * b - 4f * a * c;
+            if (discriminant < 0f) return Vector3.Zero;
+            if (c > 0f && b >= 0f) return Vector3.Zero;
+            float numerator = c <= 0f ? -b + MathF.Sqrt(discriminant) : -b - MathF.Sqrt(discriminant);
+            float t = Math.Clamp(numerator / (2f * a), 0f, 1f);
+            return requestedDelta * t;
+        }
+
+        public static Vector3 SnapToGrid(Vector3 position, float gridSize)
+        {
+            if (gridSize <= 0f) return position;
+            return new Vector3(MathF.Round(position.X / gridSize) * gridSize, position.Y,
+                MathF.Round(position.Z / gridSize) * gridSize);
         }
 
         public static Vector3 RelativePosition(Vector3 playerPosition, Vector3 objectPosition, Quaternion objectRotation) =>

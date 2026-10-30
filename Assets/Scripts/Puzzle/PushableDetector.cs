@@ -22,8 +22,9 @@ namespace Game.Puzzle
 
         public IPushable Refresh()
         {
+            IPushable previous = nearest;
             nearest = null;
-            if (player == null) return null;
+            if (player == null) { (previous?.Component as Pushable)?.SetNearestHighlight(false); return null; }
             Vector3 origin = player.position + Vector3.up * 0.5f;
             int count = Physics.OverlapSphereNonAlloc(origin, searchRadius, overlaps, pushableLayers, QueryTriggerInteraction.Ignore);
             float bestDistance = float.PositiveInfinity;
@@ -48,6 +49,8 @@ namespace Game.Puzzle
                 bestDistance = distance;
                 bestId = id;
             }
+            if (previous != nearest) (previous?.Component as Pushable)?.SetNearestHighlight(false);
+            (nearest?.Component as Pushable)?.SetNearestHighlight(true);
             return nearest;
         }
     }
