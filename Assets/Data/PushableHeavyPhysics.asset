@@ -13,9 +13,18 @@ MonoBehaviour:
   m_Name: PushableHeavyPhysics
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushableConfig
   mode: 1
+  axisMode: 0
   mass: 3.2
   grabRange: 1.7
-  gripDistance: 0.08
+  gripDistance: 0.2
+  maxLag: 0.15
+  gridSize: 1
+  snapToGrid: 0
+  allowWorldX: 1
+  allowWorldZ: 1
+  showGripFeedback: 1
+  devDebug: 0
+  feedbackMaterial: {fileID: 0}
   moveSpeed: 2.4
   speedMultiplier: 0.6
   acceleration: 1.5

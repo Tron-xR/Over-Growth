@@ -37,7 +37,7 @@ We take their feel, not their genre: this game is non-combat.
 
 ## Open design questions
 - Free-direction dragging is the current grip behavior; keep the player and block in a fixed, upright pair.
-- Grid snap on release is optional through `GripConfig.snapToGrid` for pressure-plate puzzles.
+- Grid snap on release is optional through `PushableConfig.snapToGrid` for pressure-plate puzzles.
 
 ## Study list (mechanics to learn from; study, do not copy code or assets)
 
