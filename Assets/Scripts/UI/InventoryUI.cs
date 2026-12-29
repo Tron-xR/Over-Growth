@@ -20,6 +20,9 @@ namespace Game.UI
         RectTransform partRows;
         Text slotsLabel;
         Image slotsFill;
+        Button closeButton;
+        EventSystem eventSystem;
+        GameObject previouslySelected;
         bool isOpen;
 
         void Awake()
@@ -32,7 +35,7 @@ namespace Game.UI
             }
 
             inventoryAction = controls.FindAction("Player/Inventory", true);
-            EnsureEventSystem();
+            eventSystem = EnsureEventSystem();
             BuildPanel();
         }
 
@@ -60,14 +63,39 @@ namespace Game.UI
 
         void SetOpen(bool open)
         {
+            if (isOpen == open || panel == null) return;
+            if (open && eventSystem != null) previouslySelected = eventSystem.currentSelectedGameObject;
             isOpen = open;
             panel.SetActive(open);
             if (open)
             {
                 player.AddLock(ControlLock);
                 Refresh();
+                SelectFirstAvailable();
             }
-            else player.RemoveLock(ControlLock);
+            else
+            {
+                player.RemoveLock(ControlLock);
+                if (eventSystem != null)
+                {
+                    GameObject restore = previouslySelected != null && previouslySelected.activeInHierarchy ? previouslySelected : null;
+                    eventSystem.SetSelectedGameObject(restore);
+                }
+                previouslySelected = null;
+            }
+        }
+
+        void SelectFirstAvailable()
+        {
+            if (eventSystem == null) return;
+            for (int i = 0; i < partRows.childCount; i++)
+            {
+                var button = partRows.GetChild(i).GetComponent<Button>();
+                if (button == null || !button.interactable) continue;
+                eventSystem.SetSelectedGameObject(button.gameObject);
+                return;
+            }
+            eventSystem.SetSelectedGameObject(closeButton.gameObject);
         }
 
         void BuildPanel()
@@ -83,8 +111,8 @@ namespace Game.UI
             panel = CreateElement("Parts Inventory", canvas.transform, new Vector2(560f, 420f), new Vector2(0.5f, 0.5f));
             panel.GetComponent<Image>().color = new Color(0.08f, 0.1f, 0.11f, 0.96f);
             AddText(panel.transform, "Parts", new Vector2(0f, 165f), new Vector2(380f, 46f), 30, TextAnchor.MiddleLeft);
-            var close = CreateButton(panel.transform, "Close", new Vector2(210f, 165f), new Vector2(90f, 38f));
-            close.onClick.AddListener(() => SetOpen(false));
+            closeButton = CreateButton(panel.transform, "Close", new Vector2(210f, 165f), new Vector2(90f, 38f));
+            closeButton.onClick.AddListener(() => SetOpen(false));
 
             slotsLabel = AddText(panel.transform, "Slots", new Vector2(-5f, 112f), new Vector2(500f, 26f), 18, TextAnchor.MiddleLeft);
             var slotBar = CreateElement("Slot Bar", panel.transform, new Vector2(490f, 18f), new Vector2(0f, 82f));
@@ -109,7 +137,15 @@ namespace Game.UI
         void Refresh()
         {
             if (partRows == null) return;
-            for (int i = partRows.childCount - 1; i >= 0; i--) Destroy(partRows.GetChild(i).gameObject);
+            GameObject selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
+            int selectedRow = -1;
+            for (int i = partRows.childCount - 1; i >= 0; i--)
+            {
+                Transform row = partRows.GetChild(i);
+                if (row.gameObject == selected) selectedRow = i;
+                row.SetParent(null); // Destroy is deferred; detach so old rows cannot be selected.
+                Destroy(row.gameObject);
+            }
 
             var loadout = player.Loadout;
             slotsLabel.text = $"Slots {loadout.UsedSlots} / {loadout.TotalSlots}";
@@ -122,16 +158,16 @@ namespace Game.UI
                 {
                     if (loadout.Equipped.Contains(part)) player.Inventory.Unequip(part);
                     else player.Inventory.Equip(part);
-                    Refresh();
                 });
                 button.interactable = loadout.Equipped.Contains(part) || loadout.CanEquip(part);
+                if (isOpen && i == selectedRow) eventSystem.SetSelectedGameObject(button.gameObject);
             }
         }
 
         string PartLabel(PartData part)
         {
             bool equipped = player.Loadout.Equipped.Contains(part);
-            return $"{part.displayName}  |  {part.slotCost} slots  |  Speed x{part.speedMultiplier:0.0}  |  Drain x{part.powerDrainMultiplier:0.0}  |  {(equipped ? "Unequip" : "Equip")}";
+            return $"{part.displayName}  |  {part.slotCost} slots  |  Speed x{part.speedMultiplier:0.0}  |  Push x{part.pushPullForce:0.0}  |  Drain x{part.powerDrainMultiplier:0.0}  |  {(equipped ? "Unequip" : "Equip")}";
         }
 
         static GameObject CreateElement(string name, Transform parent, Vector2 size, Vector2 position)
@@ -154,7 +190,7 @@ namespace Game.UI
             rect.sizeDelta = size;
             rect.anchoredPosition = position;
             var text = go.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value;
             text.fontSize = fontSize;
             text.color = Color.white;
@@ -174,13 +210,14 @@ namespace Game.UI
             return button;
         }
 
-        static void EnsureEventSystem()
+        static EventSystem EnsureEventSystem()
         {
             var eventSystem = FindFirstObjectByType<EventSystem>();
             if (eventSystem == null) eventSystem = new GameObject("EventSystem", typeof(EventSystem)).GetComponent<EventSystem>();
             var module = eventSystem.GetComponent<InputSystemUIInputModule>();
             if (module == null) module = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             if (module.actionsAsset == null) module.AssignDefaultActions();
+            return eventSystem;
         }
     }
 }

@@ -15,6 +15,8 @@ namespace Game.UI
         [SerializeField] PlayerController player;
         [SerializeField] DialogueRunner dialogueRunner;
         [SerializeField] DialogueLine[] lines;
+        Coroutine intro;
+        bool ownsControlLock;
 
         void Start()
         {
@@ -26,9 +28,22 @@ namespace Game.UI
             }
 
             player.AddLock(ControlLock);
+            ownsControlLock = true;
             blackScreen.alpha = 1f;
             blackScreen.blocksRaycasts = true;
-            StartCoroutine(BeginIntro());
+            intro = StartCoroutine(BeginIntro());
+        }
+
+        void OnDisable()
+        {
+            if (intro != null) StopCoroutine(intro);
+            intro = null;
+            ReleaseControlLock();
+            if (blackScreen != null)
+            {
+                blackScreen.alpha = 0f;
+                blackScreen.blocksRaycasts = false;
+            }
         }
 
         bool HasValidLines()
@@ -41,22 +56,38 @@ namespace Game.UI
 
         IEnumerator BeginIntro()
         {
-            // Let SaveCoordinator restore flags from disk before checking the intro gate.
-            yield return null;
-            if (!DialogueSequence.CanStartIntro(GameState.Has(IntroDoneFlag)))
+            try
             {
-                blackScreen.alpha = 0f;
-                blackScreen.blocksRaycasts = false;
-                player.RemoveLock(ControlLock);
-                yield break;
-            }
+                // Let SaveCoordinator restore flags from disk before checking the intro gate.
+                yield return null;
+                if (!DialogueSequence.CanStartIntro(GameState.Has(IntroDoneFlag))) yield break;
 
-            yield return dialogueRunner.Play(new DialogueSequence(lines));
-            if (!dialogueRunner.LastPlaySucceeded) yield break;
-            GameState.Set(IntroDoneFlag);
-            blackScreen.alpha = 0f;
-            blackScreen.blocksRaycasts = false;
-            player.RemoveLock(ControlLock);
+                yield return dialogueRunner.Play(new DialogueSequence(lines));
+                if (!dialogueRunner.LastPlaySucceeded)
+                {
+                    Debug.LogError("Intro dialogue did not complete; the intro can be retried when the sequence is enabled again.", this);
+                    yield break;
+                }
+
+                GameState.Set(IntroDoneFlag);
+            }
+            finally
+            {
+                if (blackScreen != null)
+                {
+                    blackScreen.alpha = 0f;
+                    blackScreen.blocksRaycasts = false;
+                }
+                ReleaseControlLock();
+                intro = null;
+            }
+        }
+
+        void ReleaseControlLock()
+        {
+            if (!ownsControlLock) return;
+            player?.RemoveLock(ControlLock);
+            ownsControlLock = false;
         }
     }
 }

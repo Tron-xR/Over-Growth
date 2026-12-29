@@ -1,153 +1,228 @@
+using System;
+using Game.Puzzle;
 using Game.Puzzle.Logic;
 using NUnit.Framework;
-using UnityEngine;
+using NQuaternion = System.Numerics.Quaternion;
+using NVector3 = System.Numerics.Vector3;
 
-namespace Game.Parts.Tests
+namespace Game.Tests
 {
     public class PushPullLogicTests
     {
-        [TestCase(0.5f, 1f, 0f)]
-        [TestCase(1f, 1f, 1f)]
-        [TestCase(2f, 1f, 2f)]
-        [TestCase(1f, 0f, 0f)]
-        public void PushSpeedUsesForceAndMass(float force, float mass, float expected)
+        [Test]
+        public void NearestFaceUsesTheRotatedObjectsLocalAxes()
         {
-            Assert.That(PushPullLogic.PushSpeed(force, mass), Is.EqualTo(expected));
+            NQuaternion objectRotation = NQuaternion.CreateFromAxisAngle(NVector3.UnitY, 1.5707963f);
+            NVector3 playerWorld = NVector3.Transform(new NVector3(2f, 0f, 0.1f), objectRotation);
+            NVector3 playerLocal = NVector3.Transform(playerWorld, NQuaternion.Inverse(objectRotation));
+
+            Assert.That(PushPullLogic.NearestFace(playerLocal, new NVector3(0.5f, 0.5f, 0.5f)), Is.EqualTo(PushableFace.PositiveX));
+        }
+
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void BlockedPushAndPullStopTheWholePair(float direction)
+        {
+            var sweep = new FakeSweep { objectDistance = 0.25f, playerDistance = 0.7f };
+            PairPose start = IdentityPair();
+            PairPose result = PushPullLogic.ResolveTranslation(start, new NVector3(direction, 0f, 0f), 0.02f, sweep, out float fraction);
+
+            Assert.That(fraction, Is.EqualTo(0.23f).Within(0.0001f));
+            Assert.That(result.playerPosition.X, Is.EqualTo(result.objectPosition.X).Within(0.0001f));
         }
 
         [Test]
-        public void GroundSnapPlacesColliderBottomAboveGround()
+        public void BlockedPlayerCapsuleStopsTheBlockToo()
         {
-            Assert.That(PushPullLogic.GroundSnapY(3f, -0.5f, 0f, 0.03f), Is.EqualTo(0.53f).Within(0.0001f));
+            var sweep = new FakeSweep { objectDistance = 0.8f, playerDistance = 0.15f };
+            PairPose result = PushPullLogic.ResolveTranslation(IdentityPair(), NVector3.UnitZ, 0.01f, sweep, out float fraction);
+
+            Assert.That(fraction, Is.EqualTo(0.14f).Within(0.0001f));
+            Assert.That(result.playerPosition.Z, Is.EqualTo(result.objectPosition.Z).Within(0.0001f));
         }
 
         [Test]
-        public void CarryingMoreMassReducesSpeed()
+        public void GapBehaviorEitherStopsOrAllowsThePair()
         {
-            Assert.That(PushPullLogic.CarrySpeedMultiplier(2f), Is.LessThan(PushPullLogic.CarrySpeedMultiplier(0.5f)));
-            Assert.That(PushPullLogic.CarrySpeedMultiplier(0f), Is.EqualTo(1f));
+            Assert.That(PushPullLogic.ShouldStopAtGap(false, true), Is.True);
+            Assert.That(PushPullLogic.ShouldStopAtGap(false, false), Is.False);
+            Assert.That(PushPullLogic.ShouldStopAtGap(true, true), Is.False);
         }
 
         [Test]
-        public void FreeSpotChoiceReturnsNearestAvailableCandidate()
+        public void HeavyObjectsMoveMoreSlowlyAndTooHeavyForceIsRejected()
         {
-            bool found = PushPullLogic.TryChooseFreeSpot(3, index => index == 2, out int chosen);
-            Assert.That(found, Is.True);
-            Assert.That(chosen, Is.EqualTo(2));
+            float lightSpeed = PushPullLogic.Speed(1f, 0.8f, 0.35f, 2.4f, 1f);
+            float heavySpeed = PushPullLogic.Speed(1.2f, 3.2f, 0.35f, 2.4f, 0.6f);
+            Assert.That(lightSpeed, Is.GreaterThan(0f));
+            Assert.That(heavySpeed, Is.LessThan(lightSpeed));
+            Assert.That(PushPullLogic.Speed(1f, 3.2f, 0.35f, 2.4f, 0.6f), Is.Zero);
         }
 
         [Test]
-        public void FreeSpotChoiceFailsWhenAllCandidatesAreBlocked()
+        public void GrabStateRequiresSnapThenReleasesBackToIdle()
         {
-            Assert.That(PushPullLogic.TryChooseFreeSpot(1, _ => false, out _), Is.False);
+            var state = new PushPullStateMachine();
+            Assert.That(state.State, Is.EqualTo(PushPullState.Idle));
+            Assert.That(state.BeginSnap(), Is.True);
+            Assert.That(state.FinishSnap(true), Is.True);
+            Assert.That(state.State, Is.EqualTo(PushPullState.Gripping));
+            Assert.That(state.BeginRelease(), Is.True);
+            Assert.That(state.FinishRelease(), Is.True);
+            Assert.That(state.State, Is.EqualTo(PushPullState.Idle));
         }
 
         [Test]
-        public void InteractionStateAllowsOneHeldTypeAndReturnsToIdleOnRelease()
+        public void AccelerationAndDecelerationRampTheMovementSpeed()
         {
-            var state = new ObjectInteractionStateMachine();
-            Assert.That(state.State, Is.EqualTo(ObjectInteractionState.Idle));
-            Assert.That(state.TryStart(ObjectInteractionState.Carrying), Is.True);
-            Assert.That(state.TryStart(ObjectInteractionState.Gripping), Is.False);
-            Assert.That(state.Release(ObjectInteractionState.Gripping), Is.False);
-            Assert.That(state.Release(ObjectInteractionState.Carrying), Is.True);
-            Assert.That(state.TryStart(ObjectInteractionState.Gripping), Is.True);
-            Assert.That(state.Release(ObjectInteractionState.Gripping), Is.True);
-        }
+            float first = PushPullLogic.Approach(0f, 2f, 2f, 5f, 0.1f);
+            float second = PushPullLogic.Approach(first, 2f, 2f, 5f, 0.1f);
+            float slowing = PushPullLogic.Approach(second, 0f, 2f, 5f, 0.1f);
 
-        [TestCase(2f, 0f, 1f, 0f)]
-        [TestCase(0f, -2f, 0f, -1f)]
-        [TestCase(2f, 2f, 1f, 0f)]
-        public void GripFaceSelectionChoosesNearestSideAndBreaksDiagonalTiesByX(float px, float pz, float x, float z)
-        {
-            var face = PushPullLogic.ChooseGripFace(px, pz);
-            float faceX = face == GripFace.PositiveX ? 1f : face == GripFace.NegativeX ? -1f : 0f;
-            float faceZ = face == GripFace.PositiveZ ? 1f : face == GripFace.NegativeZ ? -1f : 0f;
-            Assert.That(faceX, Is.EqualTo(x));
-            Assert.That(faceZ, Is.EqualTo(z));
+            Assert.That(first, Is.EqualTo(0.2f).Within(0.0001f));
+            Assert.That(second, Is.GreaterThan(first));
+            Assert.That(slowing, Is.LessThan(second));
         }
 
         [Test]
-        public void GripInputProjectsToOneAxis()
+        public void DiagonalPairVelocityRampsUpWithoutChangingDirection()
         {
-            Assert.That(PushPullLogic.ProjectGripInput(0.6f, 0.8f, 1f, 0f), Is.EqualTo(0.6f).Within(0.0001f));
-            Assert.That(PushPullLogic.ProjectGripInput(0.6f, 0.8f, 0f, -1f), Is.EqualTo(-0.8f).Within(0.0001f));
+            NVector3 target = NVector3.Normalize(new NVector3(1f, 0f, 1f)) * 2f;
+            NVector3 velocity = PushPullLogic.Approach(NVector3.Zero, target, 4f, 8f, 0.1f);
+            Assert.That(velocity.Length(), Is.EqualTo(0.4f).Within(0.0001f));
+            Assert.That(NVector3.Distance(NVector3.Normalize(velocity), NVector3.Normalize(target)), Is.LessThan(0.0001f));
+        }
+
+        [TestCase(PushableFace.PositiveX)]
+        [TestCase(PushableFace.NegativeX)]
+        [TestCase(PushableFace.PositiveZ)]
+        [TestCase(PushableFace.NegativeZ)]
+        public void SocketUsesRadiusAndGapOnEveryFaceWithoutOverlap(PushableFace face)
+        {
+            const float radius = 0.5f;
+            const float gap = 0.2f;
+            NVector3 half = new NVector3(0.5f, 0.5f, 0.5f);
+            NVector3 point = PushPullLogic.SocketPosition(NVector3.Zero, NQuaternion.Identity, half, face, 0f, radius, gap);
+            NVector3 normal = PushPullLogic.FaceNormal(face);
+            float faceCoordinate = NVector3.Dot(PushPullLogic.FaceCenter(face, half), normal);
+            float capsuleSurface = NVector3.Dot(point, normal) - radius;
+
+            Assert.That(PushPullLogic.SocketDistance(face, half, radius, gap), Is.EqualTo(1.2f).Within(0.0001f));
+            Assert.That(capsuleSurface - faceCoordinate, Is.EqualTo(gap).Within(0.0001f));
+            Assert.That(PushPullLogic.HasSocketClearance(point, PushPullLogic.FaceCenter(face, half), normal, radius), Is.True);
+            Assert.That(PushPullLogic.HasSocketClearance(point - normal * (gap + 0.01f),
+                PushPullLogic.FaceCenter(face, half), normal, radius), Is.False);
         }
 
         [Test]
-        public void GripMovementCanBeFreeOrProjectedToGripAxis()
+        public void AxisLockedInputProjectsOntoFaceAxisAndHonorsRails()
         {
-            var free = PushPullLogic.ProjectMovement(0.6f, 0.8f, 1f, 0f, false);
-            var locked = PushPullLogic.ProjectMovement(0.6f, 0.8f, 1f, 0f, true);
-            Assert.That(free.X, Is.EqualTo(0.6f).Within(0.0001f));
-            Assert.That(free.Z, Is.EqualTo(0.8f).Within(0.0001f));
-            Assert.That(locked.X, Is.EqualTo(0.6f).Within(0.0001f));
-            Assert.That(locked.Z, Is.Zero);
+            NVector3 projected = PushPullLogic.ProjectAxisLockedInput(new NVector3(1f, 0f, 1f), NVector3.UnitZ, true, true);
+            NVector3 railed = PushPullLogic.ProjectAxisLockedInput(new NVector3(1f, 0f, 1f), NVector3.UnitX, false, true);
+            Assert.That(projected, Is.EqualTo(NVector3.UnitZ));
+            Assert.That(railed, Is.EqualTo(NVector3.Zero));
         }
 
         [Test]
-        public void GripDeltaSlidesAlongUnblockedAxisAndStopsWhenBothAxesBlocked()
+        public void PhysicsPlayerDeltaIsClampedAtConfiguredLag()
         {
-            var slide = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => z > 0f);
-            var blocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f);
-            Assert.That(slide.X, Is.EqualTo(1f));
-            Assert.That(slide.Z, Is.Zero);
-            Assert.That(blocked.X, Is.Zero);
-            Assert.That(blocked.Z, Is.EqualTo(2f));
-        }
-
-        [TestCase(GripFace.PositiveX, 1.55f, 0f)]
-        [TestCase(GripFace.NegativeZ, 0f, -2.55f)]
-        public void GripSocketOffsetUsesChosenFace(GripFace face, float expectedX, float expectedZ)
-        {
-            PushPullLogic.GripSocketOffset(face, 1f, 2f, 0.5f, 0.05f, out float x, out float z);
-            Assert.That(x, Is.EqualTo(expectedX).Within(0.0001f));
-            Assert.That(z, Is.EqualTo(expectedZ).Within(0.0001f));
+            NVector3 capped = PushPullLogic.ClampDeltaByLag(new NVector3(0.1f, 0f, 0f), new NVector3(0.2f, 0f, 0f), 0.15f);
+            Assert.That(capped.X, Is.EqualTo(0.05f).Within(0.0001f));
         }
 
         [Test]
-        public void GripOffsetKeepsTheBlockAtTheSameRelativePosition()
+        public void KinematicPairOffsetStaysConstantAfterEverySharedStep()
         {
-            Vector3 player = new Vector3(1f, 2f, 3f);
-            Vector3 block = new Vector3(1.5f, 2f, 2f);
-            Vector3 offset = PushPullLogic.GripOffset(player, block);
-            Assert.That(PushPullLogic.GripBlockPosition(new Vector3(4f, 2f, 5f), offset), Is.EqualTo(new Vector3(4.5f, 2f, 4f)));
+            NVector3 offset = new NVector3(0.3f, 0f, 1.2f);
+            PairPose pair = new PairPose(NVector3.Zero, NQuaternion.Identity, offset, NQuaternion.Identity);
+            var random = new System.Random(117);
+            for (int i = 0; i < 100; i++)
+            {
+                var delta = new NVector3((float)(random.NextDouble() * 0.2 - 0.1), 0f,
+                    (float)(random.NextDouble() * 0.2 - 0.1));
+                pair = PushPullLogic.ResolveRigidTranslation(pair, delta, 0f, new FakeSweep(), out _);
+                Assert.That(NVector3.Distance(pair.objectPosition - pair.playerPosition, offset), Is.LessThan(0.01f));
+                Assert.That(NVector3.Distance(PushPullLogic.BlockTargetFromPlayer(pair, offset),
+                    pair.objectPosition), Is.LessThan(0.01f));
+                Assert.That(pair.playerRotation, Is.EqualTo(NQuaternion.Identity));
+                Assert.That(pair.objectRotation, Is.EqualTo(NQuaternion.Identity));
+            }
         }
 
         [Test]
-        public void GripDeltaResolutionTestsEachAxisAndSlidesAlongTheFreeAxis()
+        public void BlockTargetDoesNotDependOnPlayerRotation()
         {
-            var xBlocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f);
-            Assert.That(xBlocked.X, Is.Zero);
-            Assert.That(xBlocked.Z, Is.EqualTo(2f));
-
-            var zBlocked = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => z > 0f);
-            Assert.That(zBlocked.X, Is.EqualTo(1f));
-            Assert.That(zBlocked.Z, Is.Zero);
-
-            var corner = PushPullLogic.ResolveDeltaPerAxis(1f, 2f, (x, z) => x > 0f || z > 0f);
-            Assert.That(corner.X, Is.Zero);
-            Assert.That(corner.Z, Is.Zero);
-        }
-
-        [TestCase(1, 0, 7, 1, 1, 99, true)]
-        [TestCase(1, 1, 7, 1, 0, 1, false)]
-        [TestCase(1, 3, 4, 1, 3, true)]
-        [TestCase(1, 3, 9, 1, 3, false)]
-        [TestCase(0.5f, 2, 99, 1, 0, true)]
-        public void CandidateTieBreakUsesBlockPriorityThenInstanceId(float distance, int priority, int id,
-            float bestDistance, int bestPriority, int bestId, bool expected)
-        {
-            Assert.That(PushPullLogic.IsBetterCandidate(distance, priority, id,
-                bestDistance, bestPriority, bestId), Is.EqualTo(expected));
+            NVector3 player = new NVector3(2f, 0f, -3f);
+            NVector3 offset = new NVector3(0f, 0f, 1.2f);
+            PairPose pair = new PairPose(player, NQuaternion.Identity, NVector3.Zero, NQuaternion.Identity);
+            NVector3 target = PushPullLogic.BlockTargetFromPlayer(pair, offset);
+            for (int degree = 0; degree < 360; degree++)
+            {
+                pair = new PairPose(player, NQuaternion.CreateFromAxisAngle(NVector3.UnitY, degree * (MathF.PI / 180f)),
+                    NVector3.Zero, NQuaternion.Identity);
+                Assert.That(PushPullLogic.BlockTargetFromPlayer(pair, offset), Is.EqualTo(target));
+            }
         }
 
         [Test]
-        public void ThrowVelocityIsDerivedClampedAndIncludesArc()
+        public void SidewaysInputMovesRigidPairSideways()
         {
-            Assert.That(PushPullLogic.ThrowSpeed(2f, 1f, 5f, 2f, 4f), Is.EqualTo(4f).Within(0.0001f));
-            Assert.That(PushPullLogic.ThrowSpeed(0.5f, 1f, 1f, 2f, 4f), Is.EqualTo(2f).Within(0.0001f));
-            Assert.That(PushPullLogic.ThrowSpeed(0f, 1f, 1f, 2f, 4f), Is.EqualTo(0f));
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            PairPose moved = PushPullLogic.ResolveRigidTranslation(start, NVector3.UnitX * 0.25f, 0f, new FakeSweep(), out _);
+            Assert.That(moved.playerPosition, Is.EqualTo(NVector3.UnitX * 0.25f));
+            Assert.That(moved.objectPosition, Is.EqualTo(new NVector3(0.25f, 0f, 1.2f)));
+        }
+
+        [Test]
+        public void RigidPairSlidesAlongWallAndStopsAtCorner()
+        {
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            var wall = new FakeSweep { blockObjectX = true };
+            PairPose slid = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f, wall, out bool wallBlocked);
+            Assert.That(wallBlocked, Is.True);
+            Assert.That(slid.playerPosition.X, Is.Zero);
+            Assert.That(slid.playerPosition.Z, Is.EqualTo(0.3f).Within(0.0001f));
+
+            wall.blockObjectZ = true;
+            PairPose corner = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f, wall, out _);
+            Assert.That(corner.playerPosition, Is.EqualTo(start.playerPosition));
+            Assert.That(corner.objectPosition, Is.EqualTo(start.objectPosition));
+        }
+
+        [Test]
+        public void PlayerCapsuleBlockStopsTheWholePair()
+        {
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            PairPose result = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f,
+                new FakeSweep { blockPlayerZ = true }, out bool blocked);
+            Assert.That(blocked, Is.True);
+            Assert.That(result.playerPosition, Is.EqualTo(start.playerPosition));
+            Assert.That(result.objectPosition, Is.EqualTo(start.objectPosition));
+        }
+
+        [Test]
+        public void GridSnapRoundsGroundAxesAndPreservesHeight()
+        {
+            Assert.That(PushPullLogic.SnapToGrid(new NVector3(1.24f, 2f, -0.76f), 0.5f),
+                Is.EqualTo(new NVector3(1f, 2f, -1f)));
+        }
+
+        static PairPose IdentityPair() => new PairPose(NVector3.Zero, NQuaternion.Identity, NVector3.Zero, NQuaternion.Identity);
+
+        sealed class FakeSweep : IPushPullSweep
+        {
+            public float objectDistance = float.PositiveInfinity;
+            public float playerDistance = float.PositiveInfinity;
+            public bool ground = true;
+            public bool blockObjectX;
+            public bool blockObjectZ;
+            public bool blockPlayerX;
+            public bool blockPlayerZ;
+            public float SweepObject(PairPose from, NVector3 delta) =>
+                blockObjectX && delta.X != 0f || blockObjectZ && delta.Z != 0f ? 0f : MathF.Min(objectDistance, delta.Length());
+            public float SweepPlayer(PairPose from, NVector3 delta) =>
+                blockPlayerX && delta.X != 0f || blockPlayerZ && delta.Z != 0f ? 0f : MathF.Min(playerDistance, delta.Length());
+            public bool HasGroundSupport(PairPose pose) => ground;
         }
     }
 }

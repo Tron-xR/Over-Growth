@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace Game.Core
 {
+    // Restores flags before pickups check them in their own Start.
+    [DefaultExecutionOrder(-100)]
     public class SaveCoordinator : MonoBehaviour
     {
         [SerializeField] Battery battery;
@@ -19,6 +21,8 @@ namespace Game.Core
         {
             GameState.OnFlagSet += SaveOnFlagSet;
             if (respawnManager != null) respawnManager.OnAreaChanged += SaveOnAreaChanged;
+            if (initialized && player != null && player.Inventory != null)
+                player.Inventory.OnChanged += SaveOnLoadoutChanged;
         }
 
         void OnDisable()

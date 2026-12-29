@@ -11,12 +11,15 @@ namespace Game.EditorTools
         public static void DeleteSave()
         {
             string path = Path.Combine(Application.persistentDataPath, "save.json");
-            if (File.Exists(path))
+            bool deleted = false;
+            foreach (string candidate in new[] { path, path + ".bak", path + ".tmp" })
             {
-                File.Delete(path);
-                Debug.Log($"Deleted save file: {path}");
+                if (!File.Exists(candidate)) continue;
+                File.Delete(candidate);
+                Debug.Log($"Deleted save file: {candidate}");
+                deleted = true;
             }
-            else Debug.Log($"No save file found at: {path}");
+            if (!deleted) Debug.Log($"No save file found at: {path}");
         }
     }
 }

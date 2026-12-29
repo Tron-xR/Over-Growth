@@ -1,7 +1,10 @@
 namespace Game.World.Logic
 {
+    public enum RespawnReason { KillPlane, BatteryDepletion }
+
     public static class RespawnLogic
     {
+        public static string ReasonLabel(RespawnReason reason) => reason == RespawnReason.KillPlane ? "kill plane" : "battery depletion";
         public static bool ShouldRespawn(float playerY, float killY, bool respawnInProgress) =>
             CanBeginRespawn(respawnInProgress) && IsFinite(playerY) && IsFinite(killY) && playerY < killY;
 

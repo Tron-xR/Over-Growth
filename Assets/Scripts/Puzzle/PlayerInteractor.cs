@@ -16,13 +16,14 @@ namespace Game.Puzzle
         readonly List<Collider> candidateColliders = new List<Collider>();
         readonly ObjectInteractionStateMachine state = new ObjectInteractionStateMachine();
         PlayerController player;
+        PushPullGrabber pushPullGrabber;
         CarryableItem heldItem;
-        PushPullBlock grippedBlock;
         GUIStyle promptStyle;
 
         void Awake()
         {
             player = GetComponent<PlayerController>();
+            pushPullGrabber = GetComponent<PushPullGrabber>();
             promptStyle = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontSize = 28, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
         }
 
@@ -34,7 +35,9 @@ namespace Game.Puzzle
                 enabled = false;
                 return;
             }
+            interact.action.started += OnInteractStarted;
             interact.action.performed += OnInteract;
+            interact.action.canceled += OnInteractCanceled;
             interact.action.Enable();
             if (throwAction != null && throwAction.action != null)
             {
@@ -47,10 +50,14 @@ namespace Game.Puzzle
         {
             if (interact != null && interact.action != null)
             {
+                interact.action.started -= OnInteractStarted;
                 interact.action.performed -= OnInteract;
+                interact.action.canceled -= OnInteractCanceled;
                 interact.action.Disable();
             }
             nearby.Clear();
+            pushPullGrabber?.ReleaseGrip();
+            pushPullGrabber?.HandleInteractCanceled();
             if (throwAction != null && throwAction.action != null)
             {
                 throwAction.action.performed -= OnThrow;
@@ -58,35 +65,14 @@ namespace Game.Puzzle
             }
         }
 
-        void Update()
-        {
-            if (state.State == ObjectInteractionState.Gripping && (grippedBlock == null || !grippedBlock.IsGripping))
-                state.Release(ObjectInteractionState.Gripping);
-        }
-
         void OnGUI()
         {
-            if (!DevDebugEnabled) return;
-            string prompt = state.State switch
-            {
-                ObjectInteractionState.Carrying => "E: drop    F: throw",
-                ObjectInteractionState.Gripping => "E: release",
-                _ => FindClosest()?.prompt
-            };
+            string prompt = state.State == ObjectInteractionState.Carrying ? "E: drop    F: throw" :
+                pushPullGrabber != null && pushPullGrabber.Prompt != null ? pushPullGrabber.Prompt : FindClosest()?.prompt;
             if (!string.IsNullOrEmpty(prompt))
                 GUI.Label(new Rect(Screen.width * 0.2f, Screen.height - 90f, Screen.width * 0.6f, 48f), prompt, promptStyle);
-            GUI.Label(new Rect(16f, 16f, 260f, 48f), state.State.ToString(), promptStyle);
-        }
-
-        bool DevDebugEnabled
-        {
-            get
-            {
-                if (grippedBlock != null && grippedBlock.DevDebug) return true;
-                foreach (var target in nearby)
-                    if (target is PushPullBlock block && block.DevDebug) return true;
-                return false;
-            }
+            if (pushPullGrabber != null && pushPullGrabber.State != PushPullState.Idle)
+                GUI.Label(new Rect(16f, 16f, 300f, 48f), pushPullGrabber.State.ToString(), promptStyle);
         }
 
         void OnTriggerEnter(Collider other)
@@ -101,17 +87,20 @@ namespace Game.Puzzle
             if (target != null) nearby.Remove(target);
         }
 
+        void OnInteractStarted(InputAction.CallbackContext _)
+        {
+            if (state.State == ObjectInteractionState.Carrying) return;
+            if (!player.ControlEnabled && pushPullGrabber?.IsActive != true) return;
+            pushPullGrabber?.HandleInteractStarted();
+        }
+
+        void OnInteractCanceled(InputAction.CallbackContext _) => pushPullGrabber?.HandleInteractCanceled();
+
         void OnInteract(InputAction.CallbackContext _)
         {
+            if (pushPullGrabber != null && pushPullGrabber.ConsumesInteract) return;
             if (!player.ControlEnabled) return;
             if (state.State == ObjectInteractionState.Carrying) { ReleaseHeldItem(false); return; }
-            if (state.State == ObjectInteractionState.Gripping)
-            {
-                grippedBlock?.ReleaseGrip();
-                state.Release(ObjectInteractionState.Gripping);
-                grippedBlock = null;
-                return;
-            }
 
             Interactable closest = FindClosest();
             if (closest is CarryableItem item)
@@ -122,11 +111,6 @@ namespace Game.Puzzle
                     player.SetCarrySpeedMultiplier(item.CarrySpeedMultiplier);
                     nearby.Remove(item);
                 }
-                return;
-            }
-            if (closest is PushPullBlock block)
-            {
-                if (block.TryBeginGrip(player) && state.TryStart(ObjectInteractionState.Gripping)) grippedBlock = block;
                 return;
             }
             closest?.Interact(player);
@@ -155,11 +139,10 @@ namespace Game.Puzzle
             {
                 if (target == null) continue;
                 if (target is CarryableItem carryable && !carryable.CanPickUp(player)) continue;
-                if (target is PushPullBlock block && !block.CanGrip(player)) continue;
                 float distance = DistanceToCandidateBounds(target);
-                int priority = target is PushPullBlock ? 0 : target is CarryableItem ? 1 : 2;
+                int priority = target is CarryableItem ? 1 : 2;
                 int instanceId = target.GetInstanceID();
-                if (!PushPullLogic.IsBetterCandidate(distance, priority, instanceId,
+                if (!InteractionSelectionLogic.IsBetterCandidate(distance, priority, instanceId,
                         closestDistance, closestPriority, closestInstanceId)) continue;
                 closest = target;
                 closestDistance = distance;

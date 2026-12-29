@@ -10,8 +10,10 @@ namespace Game.Player
 
         public float Current { get; private set; }
         public float Max => config != null ? config.max : 0f;
+        public BatteryConfig Config => config;
         public event Action<float, float> OnChanged;
         public event Action OnDepleted;
+        public event Action OnRefilled;
 
         public PartLoadout Loadout { get; set; }
 
@@ -41,8 +43,10 @@ namespace Game.Player
         public void Refill(float amount = float.MaxValue)
         {
             if (amount <= 0f) return;
+            float previous = Current;
             Current = Mathf.Min(Max, Current + amount);
             OnChanged?.Invoke(Current, Max);
+            if (Current > previous) OnRefilled?.Invoke();
         }
 
         public void Restore(float current)
