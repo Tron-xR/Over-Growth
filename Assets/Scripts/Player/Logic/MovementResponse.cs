@@ -16,6 +16,14 @@ namespace Game.Player.Logic
 
     public static class MovementResponse
     {
+        /// Turns screen-relative input into world X/Z for a camera with the given yaw.
+        public static HorizontalSpeed RotateInput(float x, float y, float yawDegrees)
+        {
+            double radians = yawDegrees * Math.PI / 180d;
+            double sin = Math.Sin(radians), cos = Math.Cos(radians);
+            return new HorizontalSpeed((float)(x * cos + y * sin), (float)(y * cos - x * sin));
+        }
+
         public static HorizontalSpeed NormalizeInput(float x, float y, float deadzone, float speed)
         {
             double magnitudeSquared = (double)x * x + (double)y * y;

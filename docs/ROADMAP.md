@@ -7,7 +7,7 @@
 - [ ] Copy concept art + reference video into Assets/Art/Concepts
 - [ ] [M] Follow docs/SETUP.md steps 1-17
 - [ ] [M] Run Game > Setup > Create Art Style Volume; add SSAO renderer feature
-- [ ] Decide art direction A vs B (docs/ART_STYLE.md) and record it
+- [x] Decide art direction A vs B (docs/ART_STYLE.md) and record it
 
 ## M1 — Greybox movement (vertical slice A)
 - [x] GameState + SaveSystem skeleton (SaveCoordinator persists flags, loadout, battery, position, and area)
@@ -17,6 +17,8 @@
 - [x] Greybox scene with capsule player
 
 ## M1.5 — Look dev
+- [x] LabCourtyard: Death's Door-style camera, movement, generated low-poly scene, stylized shader, DoF/lighting, and block puzzle (+PlayMode tests)
+- [ ] [M] Playtest LabCourtyard and tune feel in Assets/Data/Courtyard
 - [ ] DofFocus on camera, tune DoF/lighting in greybox
 - [ ] Pick 1 free environment kit, log in ASSET_LICENSES.md, dress one test room
 - [ ] Model jar-brain + wheel base in Blender, import, replace capsule

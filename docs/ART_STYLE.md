@@ -1,15 +1,15 @@
 # Art style
 
-Reference: scene captured from Unreal (see Assets/Art/Concepts/reference_video.mp4 if added).
+Reference: scene captured from Unreal (video in `Reference/`) for camera, light and scale; Death's Door for shapes and palette.
 Look: warm low-angle sun, long soft shadows with cool blue-grey fill, near-monochrome beige/tan palette, detailed industrial props, strong tilt-shift depth of field focused on the player.
 
-> Decision needed: the GDD says stylized hand-painted low-poly; the reference is realistic PBR. Pick ONE as the shipping style.
+> Decided 2026-12-29: Direction B in the style of Death's Door, with the reference video's lighting, camera and DoF.
+> LabCourtyard is the working example; its values live in `Assets/Data/Courtyard` and `BuildLabCourtyard.cs`.
 > - Direction A (reference look): PBR materials + baked GI + post-processing (below).
 > - Direction B (GDD): hand-painted textures, simple/unlit-leaning shaders, same lighting mood and DoF.
-> Default: Direction B assets + reference lighting/camera/DoF mood.
 
 ## Camera
-Perspective, FOV 35–40, pitch ~50–55°, offset ~(0, 10, -7), smooth follow, no rotation.
+LabCourtyard: perspective, FOV 34, pitch 48°, yaw 45°, distance 23, loose follow (0.32 s), no rotation. SampleScene keeps the older offset (0, 10, -7).
 
 ## Lighting (URP)
 - Directional light: warm (≈ #FFE0B3), rotation ≈ (35, -30, 0), soft shadows, shadow distance 60–80.

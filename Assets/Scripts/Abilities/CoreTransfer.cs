@@ -1,6 +1,5 @@
 using System.Linq;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Game.Player;
 
 namespace Game.Abilities
@@ -11,7 +10,6 @@ namespace Game.Abilities
         const string ControlLock = "ability.core_transfer";
         [SerializeField] float range = 6f;
         [SerializeField] float duration = 15f;
-        [SerializeField] InputActionReference move;
         [SerializeField] PlayerController player;
         PossessableRobot target;
         float endAt;
@@ -42,8 +40,7 @@ namespace Game.Abilities
         {
             if (!IsActive) return;
             if (Time.time >= endAt || target == null) { Deactivate(); return; }
-            // PlayerController owns the enabled lifetime of this shared Move action.
-            var v = move.action.ReadValue<Vector2>();
+            var v = player.MoveInput;
             target.Move(new Vector3(v.x, 0, v.y), Time.deltaTime);
         }
     }

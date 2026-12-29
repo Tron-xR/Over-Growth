@@ -23,6 +23,18 @@ namespace Game.Parts.Tests
         }
 
         [Test]
+        public void InputUpFollowsTheCameraYaw()
+        {
+            HorizontalSpeed diagonal = MovementResponse.RotateInput(0f, 1f, 45f);
+            Assert.That(diagonal.X, Is.EqualTo(0.7071f).Within(0.0001f));
+            Assert.That(diagonal.Y, Is.EqualTo(0.7071f).Within(0.0001f));
+
+            HorizontalSpeed right = MovementResponse.RotateInput(1f, 0f, 90f);
+            Assert.That(right.X, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(right.Y, Is.EqualTo(-1f).Within(0.0001f));
+        }
+
+        [Test]
         public void PartialStickTiltScalesSpeed()
         {
             HorizontalSpeed target = MovementResponse.NormalizeInput(0.5f, 0f, 0.1f, 3f);
