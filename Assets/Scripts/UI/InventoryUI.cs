@@ -137,7 +137,15 @@ namespace Game.UI
         void Refresh()
         {
             if (partRows == null) return;
-            for (int i = partRows.childCount - 1; i >= 0; i--) Destroy(partRows.GetChild(i).gameObject);
+            GameObject selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
+            int selectedRow = -1;
+            for (int i = partRows.childCount - 1; i >= 0; i--)
+            {
+                Transform row = partRows.GetChild(i);
+                if (row.gameObject == selected) selectedRow = i;
+                row.SetParent(null); // Destroy is deferred; detach so old rows cannot be selected.
+                Destroy(row.gameObject);
+            }
 
             var loadout = player.Loadout;
             slotsLabel.text = $"Slots {loadout.UsedSlots} / {loadout.TotalSlots}";
@@ -150,9 +158,9 @@ namespace Game.UI
                 {
                     if (loadout.Equipped.Contains(part)) player.Inventory.Unequip(part);
                     else player.Inventory.Equip(part);
-                    Refresh();
                 });
                 button.interactable = loadout.Equipped.Contains(part) || loadout.CanEquip(part);
+                if (isOpen && i == selectedRow) eventSystem.SetSelectedGameObject(button.gameObject);
             }
         }
 

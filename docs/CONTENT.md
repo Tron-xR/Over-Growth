@@ -25,7 +25,7 @@
 | type | example | interaction | tuning |
 |---|---|---|---|
 | Carryable | canister / ball | E pick up and drop; F throw | `CarryConfig` |
-| Push/pull block | greybox cube | Press E / Right Shoulder once to snap to the nearest local face and grip; press again to release. Forward/back moves the rigid pair and left/right swings it around the selected pivot | `PushableConfig` |
+| Push/pull block | greybox cube | Press E / Right Shoulder once to snap to the nearest local face and grip; press again to release. World-space X/Z input translates the player and block together at a fixed offset; no orbit or rotation | `PushableConfig` |
 
 `PushPullTestRoom` contains light and heavy kinematic/physics-driven comparisons: 0.8 kg blocks at 1×1×1 and 3.2 kg blocks at 1.5×1×1.5. All four use the Pushable layer and have separate `PushableConfig` assets.
 

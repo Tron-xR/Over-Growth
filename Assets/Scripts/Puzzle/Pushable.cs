@@ -41,7 +41,7 @@ namespace Game.Puzzle
                 return;
             }
             body.mass = config.mass;
-            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            body.constraints = RigidbodyConstraints.FreezeRotation;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             if (config.showGripFeedback) BuildGripFeedback();
         }
@@ -55,7 +55,7 @@ namespace Game.Puzzle
             body.angularVelocity = Vector3.zero;
             body.useGravity = false;
             body.mass = config.mass;
-            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = config.mode == PushableMode.Kinematic ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.isKinematic = config.mode == PushableMode.Kinematic;

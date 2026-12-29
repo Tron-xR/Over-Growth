@@ -1,3 +1,4 @@
+using System;
 using Game.Puzzle;
 using Game.Puzzle.Logic;
 using NUnit.Framework;
@@ -16,21 +17,6 @@ namespace Game.Tests
             NVector3 playerLocal = NVector3.Transform(playerWorld, NQuaternion.Inverse(objectRotation));
 
             Assert.That(PushPullLogic.NearestFace(playerLocal, new NVector3(0.5f, 0.5f, 0.5f)), Is.EqualTo(PushableFace.PositiveX));
-        }
-
-        [Test]
-        public void RelativePoseRemainsConstantThroughFullTurnAroundPlayerPivot()
-        {
-            PairPose pose = new PairPose(new NVector3(0f, 0f, 0f), NQuaternion.Identity,
-                new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
-            NVector3 offset = PushPullLogic.RelativePosition(pose.playerPosition, pose.objectPosition, pose.objectRotation);
-
-            for (int i = 0; i < 360; i++)
-                pose = PushPullLogic.Rotate(pose, pose.playerPosition, 1f);
-
-            NVector3 finalOffset = PushPullLogic.RelativePosition(pose.playerPosition, pose.objectPosition, pose.objectRotation);
-            Assert.That(NVector3.Distance(finalOffset, offset), Is.LessThan(0.0001f));
-            Assert.That(NVector3.Distance(pose.playerPosition, NVector3.Zero), Is.LessThan(0.0001f));
         }
 
         [TestCase(1f)]
@@ -56,19 +42,6 @@ namespace Game.Tests
         }
 
         [Test]
-        public void BlockedRotationDoesNotChangeEitherPose()
-        {
-            var sweep = new FakeSweep { rotationClear = false };
-            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, NVector3.UnitZ, NQuaternion.Identity);
-
-            bool canRotate = PushPullLogic.TryRotate(start, NVector3.Zero, 45f, 5f, sweep, out PairPose candidate);
-
-            Assert.That(canRotate, Is.False);
-            Assert.That(candidate.objectPosition, Is.EqualTo(start.objectPosition));
-            Assert.That(candidate.objectRotation, Is.EqualTo(start.objectRotation));
-        }
-
-        [Test]
         public void GapBehaviorEitherStopsOrAllowsThePair()
         {
             Assert.That(PushPullLogic.ShouldStopAtGap(false, true), Is.True);
@@ -77,15 +50,12 @@ namespace Game.Tests
         }
 
         [Test]
-        public void HeavyObjectsMoveAndTurnMoreSlowlyAndTooHeavyForceIsRejected()
+        public void HeavyObjectsMoveMoreSlowlyAndTooHeavyForceIsRejected()
         {
             float lightSpeed = PushPullLogic.Speed(1f, 0.8f, 0.35f, 2.4f, 1f);
             float heavySpeed = PushPullLogic.Speed(1.2f, 3.2f, 0.35f, 2.4f, 0.6f);
-            float heavyTurn = PushPullLogic.TurnRate(1.2f, 3.2f, 0.35f, 110f, 0.5f);
-
             Assert.That(lightSpeed, Is.GreaterThan(0f));
             Assert.That(heavySpeed, Is.LessThan(lightSpeed));
-            Assert.That(heavyTurn, Is.LessThan(110f));
             Assert.That(PushPullLogic.Speed(1f, 3.2f, 0.35f, 2.4f, 0.6f), Is.Zero);
         }
 
@@ -112,6 +82,15 @@ namespace Game.Tests
             Assert.That(first, Is.EqualTo(0.2f).Within(0.0001f));
             Assert.That(second, Is.GreaterThan(first));
             Assert.That(slowing, Is.LessThan(second));
+        }
+
+        [Test]
+        public void DiagonalPairVelocityRampsUpWithoutChangingDirection()
+        {
+            NVector3 target = NVector3.Normalize(new NVector3(1f, 0f, 1f)) * 2f;
+            NVector3 velocity = PushPullLogic.Approach(NVector3.Zero, target, 4f, 8f, 0.1f);
+            Assert.That(velocity.Length(), Is.EqualTo(0.4f).Within(0.0001f));
+            Assert.That(NVector3.Distance(NVector3.Normalize(velocity), NVector3.Normalize(target)), Is.LessThan(0.0001f));
         }
 
         [TestCase(PushableFace.PositiveX)]
@@ -154,15 +133,71 @@ namespace Game.Tests
         [Test]
         public void KinematicPairOffsetStaysConstantAfterEverySharedStep()
         {
-            PairPose pair = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
-            NVector3 offset = pair.playerPosition - pair.objectPosition;
-            NVector3[] directions = { NVector3.UnitX, -NVector3.UnitX, NVector3.UnitZ, -NVector3.UnitZ };
-            foreach (NVector3 direction in directions)
-            for (int i = 0; i < 25; i++)
+            NVector3 offset = new NVector3(0.3f, 0f, 1.2f);
+            PairPose pair = new PairPose(NVector3.Zero, NQuaternion.Identity, offset, NQuaternion.Identity);
+            var random = new System.Random(117);
+            for (int i = 0; i < 100; i++)
             {
-                pair = PushPullLogic.Translate(pair, direction * 0.01f);
-                Assert.That(NVector3.Distance(pair.playerPosition - pair.objectPosition, offset), Is.LessThan(0.01f));
+                var delta = new NVector3((float)(random.NextDouble() * 0.2 - 0.1), 0f,
+                    (float)(random.NextDouble() * 0.2 - 0.1));
+                pair = PushPullLogic.ResolveRigidTranslation(pair, delta, 0f, new FakeSweep(), out _);
+                Assert.That(NVector3.Distance(pair.objectPosition - pair.playerPosition, offset), Is.LessThan(0.01f));
+                Assert.That(NVector3.Distance(PushPullLogic.BlockTargetFromPlayer(pair, offset),
+                    pair.objectPosition), Is.LessThan(0.01f));
+                Assert.That(pair.playerRotation, Is.EqualTo(NQuaternion.Identity));
+                Assert.That(pair.objectRotation, Is.EqualTo(NQuaternion.Identity));
             }
+        }
+
+        [Test]
+        public void BlockTargetDoesNotDependOnPlayerRotation()
+        {
+            NVector3 player = new NVector3(2f, 0f, -3f);
+            NVector3 offset = new NVector3(0f, 0f, 1.2f);
+            PairPose pair = new PairPose(player, NQuaternion.Identity, NVector3.Zero, NQuaternion.Identity);
+            NVector3 target = PushPullLogic.BlockTargetFromPlayer(pair, offset);
+            for (int degree = 0; degree < 360; degree++)
+            {
+                pair = new PairPose(player, NQuaternion.CreateFromAxisAngle(NVector3.UnitY, degree * (MathF.PI / 180f)),
+                    NVector3.Zero, NQuaternion.Identity);
+                Assert.That(PushPullLogic.BlockTargetFromPlayer(pair, offset), Is.EqualTo(target));
+            }
+        }
+
+        [Test]
+        public void SidewaysInputMovesRigidPairSideways()
+        {
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            PairPose moved = PushPullLogic.ResolveRigidTranslation(start, NVector3.UnitX * 0.25f, 0f, new FakeSweep(), out _);
+            Assert.That(moved.playerPosition, Is.EqualTo(NVector3.UnitX * 0.25f));
+            Assert.That(moved.objectPosition, Is.EqualTo(new NVector3(0.25f, 0f, 1.2f)));
+        }
+
+        [Test]
+        public void RigidPairSlidesAlongWallAndStopsAtCorner()
+        {
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            var wall = new FakeSweep { blockObjectX = true };
+            PairPose slid = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f, wall, out bool wallBlocked);
+            Assert.That(wallBlocked, Is.True);
+            Assert.That(slid.playerPosition.X, Is.Zero);
+            Assert.That(slid.playerPosition.Z, Is.EqualTo(0.3f).Within(0.0001f));
+
+            wall.blockObjectZ = true;
+            PairPose corner = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f, wall, out _);
+            Assert.That(corner.playerPosition, Is.EqualTo(start.playerPosition));
+            Assert.That(corner.objectPosition, Is.EqualTo(start.objectPosition));
+        }
+
+        [Test]
+        public void PlayerCapsuleBlockStopsTheWholePair()
+        {
+            PairPose start = new PairPose(NVector3.Zero, NQuaternion.Identity, new NVector3(0f, 0f, 1.2f), NQuaternion.Identity);
+            PairPose result = PushPullLogic.ResolveRigidTranslation(start, new NVector3(0.2f, 0f, 0.3f), 0f,
+                new FakeSweep { blockPlayerZ = true }, out bool blocked);
+            Assert.That(blocked, Is.True);
+            Assert.That(result.playerPosition, Is.EqualTo(start.playerPosition));
+            Assert.That(result.objectPosition, Is.EqualTo(start.objectPosition));
         }
 
         [Test]
@@ -178,11 +213,15 @@ namespace Game.Tests
         {
             public float objectDistance = float.PositiveInfinity;
             public float playerDistance = float.PositiveInfinity;
-            public bool rotationClear = true;
             public bool ground = true;
-            public float SweepObject(PairPose from, NVector3 delta) => objectDistance;
-            public float SweepPlayer(PairPose from, NVector3 delta) => playerDistance;
-            public bool CanRotate(PairPose from, PairPose to, float maxStepDegrees) => rotationClear;
+            public bool blockObjectX;
+            public bool blockObjectZ;
+            public bool blockPlayerX;
+            public bool blockPlayerZ;
+            public float SweepObject(PairPose from, NVector3 delta) =>
+                blockObjectX && delta.X != 0f || blockObjectZ && delta.Z != 0f ? 0f : MathF.Min(objectDistance, delta.Length());
+            public float SweepPlayer(PairPose from, NVector3 delta) =>
+                blockPlayerX && delta.X != 0f || blockPlayerZ && delta.Z != 0f ? 0f : MathF.Min(playerDistance, delta.Length());
             public bool HasGroundSupport(PairPose pose) => ground;
         }
     }

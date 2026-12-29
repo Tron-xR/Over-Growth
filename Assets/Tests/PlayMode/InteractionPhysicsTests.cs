@@ -128,6 +128,18 @@ namespace Game.Interaction.PlayMode.Tests
             Assert.That(Get<GameObject>(eventSystem, "currentSelectedGameObject").name, Does.Contain("Test Part"));
             Assert.That(Get<bool>(player, "ControlEnabled"), Is.False);
 
+            GameObject row = Get<GameObject>(eventSystem, "currentSelectedGameObject");
+            object onClick = Get<object>(row.GetComponent(TypeOf("UnityEngine.UI.Button")), "onClick");
+            onClick.GetType().GetMethod("Invoke", Type.EmptyTypes).Invoke(onClick, null);
+            yield return null;
+            GameObject equippedRow = Get<GameObject>(eventSystem, "currentSelectedGameObject");
+            Assert.That(equippedRow != null && equippedRow.name.EndsWith("Unequip"), Is.True, "Equipping must keep the row selected.");
+
+            Invoke(inventory, "SetOpen", false);
+            Invoke(inventory, "SetOpen", true);
+            yield return null;
+            Assert.That(Get<GameObject>(eventSystem, "currentSelectedGameObject") != null, Is.True, "Reopening must select a live row.");
+
             Invoke(inventory, "SetOpen", false);
             Assert.That(Get<bool>(player, "ControlEnabled"), Is.True);
             Assert.That(Get<GameObject>(eventSystem, "currentSelectedGameObject"), Is.SameAs(previousSelection));
@@ -196,7 +208,7 @@ namespace Game.Interaction.PlayMode.Tests
                 Assert.That(Invoke<bool>(item, "PickUp", player), Is.True);
                 Assert.That(Invoke<bool>(item, "Release", player, false), Is.True);
 
-                for (int frame = 0; frame < 120; frame++) yield return null;
+                for (int step = 0; step < 120; step++) yield return new WaitForFixedUpdate();
                 var collider = item.GetComponent<CapsuleCollider>();
                 var body = item.GetComponent<Rigidbody>();
                 Assert.That(collider.bounds.min.y, Is.GreaterThanOrEqualTo(scenario == 2 ? 0.5f : 0f));
@@ -217,7 +229,7 @@ namespace Game.Interaction.PlayMode.Tests
             Assert.That(Invoke<bool>(item, "PickUp", player), Is.True);
             Assert.That(Invoke<bool>(item, "Release", player, true), Is.True);
             Vector3 thrownFrom = player.transform.position;
-            for (int frame = 0; frame < 120; frame++) yield return null;
+            for (int step = 0; step < 300; step++) yield return new WaitForFixedUpdate();
             var collider = item.GetComponent<CapsuleCollider>();
             var body = item.GetComponent<Rigidbody>();
             Assert.That(Vector3.Distance(item.transform.position, thrownFrom), Is.GreaterThan(1f));
@@ -275,6 +287,7 @@ namespace Game.Interaction.PlayMode.Tests
             go.AddComponent<CapsuleCollider>();
             var config = NewAsset("Game.Puzzle.CarryConfig");
             Set(config, "mass", 0.25f);
+            Set(config, "drag", 1f); // Mass and drag match CarryableLightConfig.
             Set(config, "dropSearchRadius", 0.8f);
             Set(config, "killPlaneY", -100f);
             var item = go.AddComponent(TypeOf("Game.Puzzle.CarryableItem"));

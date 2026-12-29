@@ -25,7 +25,6 @@ namespace Game.Puzzle.Logic
     {
         float SweepObject(PairPose from, Vector3 delta);
         float SweepPlayer(PairPose from, Vector3 delta);
-        bool CanRotate(PairPose from, PairPose to, float maxStepDegrees);
         bool HasGroundSupport(PairPose pose);
     }
 
@@ -119,30 +118,43 @@ namespace Game.Puzzle.Logic
                 MathF.Round(position.Z / gridSize) * gridSize);
         }
 
-        public static Vector3 RelativePosition(Vector3 playerPosition, Vector3 objectPosition, Quaternion objectRotation) =>
-            Vector3.Transform(playerPosition - objectPosition, Quaternion.Inverse(objectRotation));
+        public static Vector3 BlockTargetFromPlayer(PairPose pair, Vector3 worldOffset) => pair.playerPosition + worldOffset;
 
-        public static Quaternion RelativeRotation(Quaternion playerRotation, Quaternion objectRotation) =>
-            Quaternion.Normalize(Quaternion.Inverse(objectRotation) * playerRotation);
+        public static PairPose ResolveRigidTranslation(PairPose pose, Vector3 requestedDelta, float skin,
+            IPushPullSweep sweep, out bool blocked)
+        {
+            blocked = false;
+            PairPose result = pose;
+            result = ResolveAxis(result, new Vector3(requestedDelta.X, 0f, 0f), skin, sweep, ref blocked, out bool playerBlocked);
+            if (playerBlocked) return pose;
+            result = ResolveAxis(result, new Vector3(0f, 0f, requestedDelta.Z), skin, sweep, ref blocked, out playerBlocked);
+            return playerBlocked ? pose : result;
+        }
 
-        public static Vector3 ApplyRelativePosition(Vector3 objectPosition, Quaternion objectRotation, Vector3 localOffset) =>
-            objectPosition + Vector3.Transform(localOffset, objectRotation);
-
-        public static Quaternion ApplyRelativeRotation(Quaternion objectRotation, Quaternion localRotation) =>
-            Quaternion.Normalize(objectRotation * localRotation);
+        static PairPose ResolveAxis(PairPose pose, Vector3 delta, float skin, IPushPullSweep sweep,
+            ref bool blocked, out bool playerBlocked)
+        {
+            playerBlocked = false;
+            float distance = delta.Length();
+            if (distance <= 0f) return pose;
+            if (sweep.SweepPlayer(pose, delta) < distance)
+            {
+                blocked = true;
+                playerBlocked = true;
+                return pose;
+            }
+            float safeDistance = MathF.Min(distance, sweep.SweepObject(pose, delta));
+            if (safeDistance < distance)
+            {
+                safeDistance = MathF.Max(0f, safeDistance - skin);
+                blocked = true;
+            }
+            return Translate(pose, delta * (safeDistance / distance));
+        }
 
         public static PairPose Translate(PairPose pose, Vector3 delta) => new PairPose(
             pose.playerPosition + delta, pose.playerRotation,
             pose.objectPosition + delta, pose.objectRotation);
-
-        public static PairPose Rotate(PairPose pose, Vector3 pivot, float degrees)
-        {
-            Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * (MathF.PI / 180f));
-            Vector3 objectPosition = pivot + Vector3.Transform(pose.objectPosition - pivot, turn);
-            Vector3 playerPosition = pivot + Vector3.Transform(pose.playerPosition - pivot, turn);
-            return new PairPose(playerPosition, Quaternion.Normalize(turn * pose.playerRotation),
-                objectPosition, Quaternion.Normalize(turn * pose.objectRotation));
-        }
 
         public static PairPose ResolveTranslation(PairPose pose, Vector3 requestedDelta, float skin, IPushPullSweep sweep,
             out float appliedFraction)
@@ -155,19 +167,6 @@ namespace Game.Puzzle.Logic
             return Translate(pose, requestedDelta * appliedFraction);
         }
 
-        public static bool TryRotate(PairPose pose, Vector3 pivot, float degrees, float maxStepDegrees, IPushPullSweep sweep,
-            out PairPose result)
-        {
-            PairPose candidate = Rotate(pose, pivot, degrees);
-            if (!sweep.CanRotate(pose, candidate, maxStepDegrees))
-            {
-                result = pose;
-                return false;
-            }
-            result = candidate;
-            return true;
-        }
-
         public static bool ShouldStopAtGap(bool hasGroundSupport, bool stopAtGap) => !hasGroundSupport && stopAtGap;
 
         public static float Speed(float force, float mass, float minimumForceMassRatio, float baseSpeed, float multiplier)
@@ -176,16 +175,19 @@ namespace Game.Puzzle.Logic
             return baseSpeed * multiplier * Math.Clamp(force / mass, 0f, 1f);
         }
 
-        public static float TurnRate(float force, float mass, float minimumForceMassRatio, float baseRate, float multiplier)
-        {
-            if (mass <= 0f || force / mass < minimumForceMassRatio) return 0f;
-            return baseRate * multiplier * Math.Clamp(force / mass, 0f, 1f);
-        }
-
         public static float Approach(float current, float target, float acceleration, float deceleration, float deltaTime)
         {
             float rate = MathF.Abs(target) > MathF.Abs(current) ? acceleration : deceleration;
             return MoveTowards(current, target, MathF.Max(0f, rate * deltaTime));
+        }
+
+        public static Vector3 Approach(Vector3 current, Vector3 target, float acceleration, float deceleration, float deltaTime)
+        {
+            float rate = target.LengthSquared() > current.LengthSquared() ? acceleration : deceleration;
+            float maxDelta = MathF.Max(0f, rate * deltaTime);
+            Vector3 delta = target - current;
+            float distance = delta.Length();
+            return distance <= maxDelta || distance <= 0f ? target : current + delta * (maxDelta / distance);
         }
 
         static float MoveTowards(float current, float target, float maxDelta) =>
