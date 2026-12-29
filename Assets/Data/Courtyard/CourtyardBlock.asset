@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b82dc620243f0de408d2eae27328427e, type: 3}
+  m_Name: CourtyardBlock
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushableConfig
+  mode: 0
+  axisMode: 0
+  mass: 0.8
+  grabRange: 1.9
+  gripDistance: 0.2
+  maxLag: 0.15
+  gridSize: 1
+  snapToGrid: 0
+  allowWorldX: 1
+  allowWorldZ: 1
+  showGripFeedback: 1
+  devDebug: 0
+  feedbackMaterial: {fileID: 0}
+  moveSpeed: 3
+  speedMultiplier: 1
+  acceleration: 14
+  deceleration: 24
+  minimumForceMassRatio: 0.35
+  snapDuration: 0.15
+  collisionSkin: 0.025
+  gapEdgeBehavior: 0
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  killPlaneY: -5
+  batteryCostPerSecond: 0
+  blockedShake: 0.05
+  scrapeLoop: {fileID: 0}
+  heavyScrapeLoop: {fileID: 0}
+  tooHeavyThought: This object is too heavy for my current parts.

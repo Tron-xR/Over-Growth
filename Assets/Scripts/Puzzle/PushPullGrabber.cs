@@ -269,7 +269,7 @@ namespace Game.Puzzle
             {
                 player.CharacterController.enabled = true;
                 Physics.SyncTransforms();
-                player.CharacterController.Move(Vector3.zero);
+                if (player.gameObject.activeInHierarchy) player.CharacterController.Move(Vector3.zero);
             }
             player.RemoveLock(SnapLock);
             player.RemoveLock(GripLock);

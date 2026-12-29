@@ -12,6 +12,8 @@ namespace Game.Player
     {
         [SerializeField] PlayerStats stats;
         [SerializeField] InputActionReference move, run, dash;
+        [Tooltip("Movement is relative to this view's yaw. Empty = world axes.")]
+        [SerializeField] Transform view;
 
         CharacterController cc;
         Battery battery;
@@ -31,7 +33,19 @@ namespace Game.Player
         public float ThrowLift => stats.throwLift;
         public CharacterController CharacterController => cc != null ? cc : GetComponent<CharacterController>();
         public float CharacterRadius => CharacterController.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
-        public Vector2 MoveInput => move != null && move.action != null ? move.action.ReadValue<Vector2>() : Vector2.zero;
+        /// Move input as world X/Z.
+        public Vector2 MoveInput
+        {
+            get
+            {
+                if (move == null || move.action == null) return Vector2.zero;
+                Vector2 raw = move.action.ReadValue<Vector2>();
+                if (view == null) return raw;
+                HorizontalSpeed world = MovementResponse.RotateInput(raw.x, raw.y, view.eulerAngles.y);
+                return new Vector2(world.X, world.Y);
+            }
+        }
+        public bool IsDashing => dashing;
         public bool ControlEnabled => !controlLocks.IsLocked;
         public bool IsGrounded => cc != null && cc.isGrounded;
 
@@ -145,7 +159,10 @@ namespace Game.Player
             dashing = true;
             dashReadyAt = Time.time + stats.dashCooldown;
             battery.Spend(stats.dashBatteryCost * Loadout.PowerDrainMultiplier);
-            Vector3 dir = transform.forward;
+            Vector2 input = MoveInput;
+            Vector3 dir = input.sqrMagnitude > stats.inputDeadzone * stats.inputDeadzone
+                ? new Vector3(input.x, 0f, input.y).normalized : transform.forward;
+            transform.rotation = Quaternion.LookRotation(dir);
             for (float t = 0; t < stats.dashTime; t += Time.deltaTime)
             {
                 cc.Move(dir * stats.dashSpeed * Loadout.SpeedMultiplier * carrySpeedMultiplier * Time.deltaTime);
