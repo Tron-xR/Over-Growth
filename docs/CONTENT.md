@@ -3,6 +3,7 @@
 | id | name | gate | unlocks |
 |---|---|---|---|
 | room | Preservation Room | start | access card + mobility device |
+| courtyard | Lab Courtyard | none (open the scene directly) | research log behind the plate door |
 | lab | Ruined Lab | access card | logs, ability 1 |
 | city | City | TBD | old man, scavenger |
 | ... | ... | ... | ... |

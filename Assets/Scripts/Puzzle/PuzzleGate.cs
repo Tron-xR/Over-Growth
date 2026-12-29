@@ -13,9 +13,12 @@ namespace Game.Puzzle
         [SerializeField] GameObject closedVisual;
         [SerializeField] Collider blocker;
         [SerializeField] DialogueRunner dialogueRunner;
+        [SerializeField, TextArea] string lockedThought = "I need a way to move... and a way out";
+        [Tooltip("Seconds the closed visual takes to sink when opened. 0 = hide at once.")]
+        [SerializeField, Min(0f)] float openSeconds;
+        [SerializeField, Min(0f)] float openDrop = 3f;
 
         const string LockedThoughtId = "thought.room_exit_need_items";
-        const string LockedThought = "I need a way to move... and a way out";
         Coroutine thoughtRoutine;
         DialogueLine thoughtLine;
         public bool IsOpen { get; private set; }
@@ -23,7 +26,7 @@ namespace Game.Puzzle
         IEnumerator Start()
         {
             yield return null; // SaveCoordinator restores the saved door flag in Start.
-            if (!string.IsNullOrEmpty(flagOnOpen) && GameState.Has(flagOnOpen)) ApplyOpen();
+            if (!string.IsNullOrEmpty(flagOnOpen) && GameState.Has(flagOnOpen)) ApplyOpen(0f);
         }
 
         void OnDisable()
@@ -55,7 +58,7 @@ namespace Game.Puzzle
                 return;
             }
 
-            ApplyOpen();
+            ApplyOpen(openSeconds);
             GameState.Set(flagOnOpen);
         }
 
@@ -63,7 +66,7 @@ namespace Game.Puzzle
         {
             thoughtLine = ScriptableObject.CreateInstance<DialogueLine>();
             thoughtLine.id = LockedThoughtId;
-            thoughtLine.text = LockedThought;
+            thoughtLine.text = lockedThought;
             try
             {
                 yield return dialogueRunner.Play(new DialogueSequence(new[] { thoughtLine }));
@@ -81,12 +84,25 @@ namespace Game.Puzzle
             thoughtLine = null;
         }
 
-        void ApplyOpen()
+        void ApplyOpen(float seconds)
         {
             if (IsOpen) return;
             IsOpen = true;
             if (blocker) blocker.enabled = false;
-            if (closedVisual) closedVisual.SetActive(false);
+            if (!closedVisual) return;
+            if (seconds > 0f && isActiveAndEnabled) StartCoroutine(SinkVisual(seconds));
+            else closedVisual.SetActive(false);
+        }
+
+        IEnumerator SinkVisual(float seconds)
+        {
+            Vector3 start = closedVisual.transform.position;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                closedVisual.transform.position = start + Vector3.down * (openDrop * Mathf.SmoothStep(0f, 1f, t / seconds));
+                yield return null;
+            }
+            closedVisual.SetActive(false);
         }
     }
 }
