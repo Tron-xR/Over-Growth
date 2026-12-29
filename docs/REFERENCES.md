@@ -17,7 +17,7 @@ We take their feel, not their genre: this game is non-combat.
 ## Tactile interaction (Little Nightmares)
 - Objects have weight. Heavier = slower to move, a visible strain in movement speed, a sound.
 - The character is small and vulnerable relative to the world; interactions feel physical, not floaty.
-- Gripping and dragging use a fixed grip pose and a locked facing; carrying slows the player.
+- Gripping and dragging use a fixed grip pose and locked facing; the block follows the player's world-space movement at a fixed offset, with no orbit or rotation. Carrying slows the player.
 - Puzzle objects slide, never tip or tumble (rotation locked); throwing and dropping always land on the ground.
 - Every interaction can be recovered from: dropped or stuck objects respawn to a start position.
 
@@ -36,7 +36,7 @@ We take their feel, not their genre: this game is non-combat.
 | Readable gates | Interactable prompt + DialogueRunner thought line |
 
 ## Open design questions
-- Free-direction dragging is the current grip behavior; keep the player and block in a fixed, upright pair.
+- Free world-space dragging is the default grip behavior; keep the player and block in a fixed, upright pair. Optional AxisLocked and world-axis rail settings support constrained puzzles.
 - Grid snap on release is optional through `PushableConfig.snapToGrid` for pressure-plate puzzles.
 
 ## Study list (mechanics to learn from; study, do not copy code or assets)

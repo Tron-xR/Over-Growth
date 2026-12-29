@@ -24,7 +24,7 @@ namespace Game.Player.Logic
                 return new HorizontalSpeed(0f, 0f);
 
             double magnitude = Math.Sqrt(magnitudeSquared);
-            float targetSpeed = Math.Max(0f, speed);
+            double targetSpeed = Math.Max(0f, speed) * Math.Min(1d, magnitude);
             return new HorizontalSpeed((float)(x / magnitude * targetSpeed), (float)(y / magnitude * targetSpeed));
         }
 

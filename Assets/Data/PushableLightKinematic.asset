@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PushableLightKinematic
   m_EditorClassIdentifier: Assembly-CSharp::Game.Puzzle.PushableConfig
   mode: 0
-  axisMode: 1
+  axisMode: 0
   mass: 0.8
   grabRange: 1.7
   gripDistance: 0.2
@@ -30,12 +30,8 @@ MonoBehaviour:
   acceleration: 2.5
   deceleration: 5
   minimumForceMassRatio: 0.35
-  turnRateDegreesPerSecond: 110
-  turnRateMultiplier: 1
   snapDuration: 0.15
   collisionSkin: 0.025
-  maxTurnStepDegrees: 5
-  pivot: 0
   gapEdgeBehavior: 0
   collisionLayers:
     serializedVersion: 2

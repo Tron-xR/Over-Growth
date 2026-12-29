@@ -23,6 +23,15 @@ namespace Game.Parts.Tests
         }
 
         [Test]
+        public void PartialStickTiltScalesSpeed()
+        {
+            HorizontalSpeed target = MovementResponse.NormalizeInput(0.5f, 0f, 0.1f, 3f);
+
+            Assert.That(target.X, Is.EqualTo(1.5f).Within(0.0001f));
+            Assert.That(target.Y, Is.Zero);
+        }
+
+        [Test]
         public void AccelerationApproachesTargetWithoutOvershooting()
         {
             HorizontalSpeed speed = MovementResponse.Approach(new HorizontalSpeed(0f, 0f),

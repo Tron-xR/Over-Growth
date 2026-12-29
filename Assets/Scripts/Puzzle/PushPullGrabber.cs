@@ -27,12 +27,13 @@ namespace Game.Puzzle
         Coroutine snapRoutine;
         Vector3 snapStartPosition;
         Quaternion snapStartRotation;
-        Vector3 relativePlayerPosition;
-        Quaternion relativePlayerRotation;
-        Vector3 contactPoint;
-        float moveSpeed;
+        Vector3 playerToBlockOffset;
+        Vector3 gripFaceNormalWorld;
+        Quaternion gripPlayerRotation;
+        Quaternion gripObjectRotation;
+        Vector3 moveVelocity;
+        Vector3 movementDirectionRelativeToFacing;
         PushableFace gripFace;
-        Vector3 gripAxis;
         float currentLag;
         float maximumLag;
         bool consumesInteract;
@@ -43,6 +44,7 @@ namespace Game.Puzzle
 
         public bool IsActive => state.State != PushPullState.Idle;
         public bool IsMoving => moving;
+        public Vector3 MovementDirectionRelativeToFacing => movementDirectionRelativeToFacing;
         public bool ConsumesInteract => consumesInteract;
         public PushPullState State => state.State;
         public string Prompt => state.State switch
@@ -92,7 +94,7 @@ namespace Game.Puzzle
         }
 
         public void ReleaseForRespawn() => Release(true);
-        public void ReleaseForSave() => Release(false);
+        public void ReleaseGrip() => Release(false);
 
         public void ReleaseForObjectReset(Pushable item)
         {
@@ -118,7 +120,7 @@ namespace Game.Puzzle
             Vector3 target = ToUnity(PushPullLogic.SocketPosition(ToNumerics(center), ToNumerics(pushable.Transform.rotation),
                 ToNumerics(half), face, transform.position.y, player.CharacterRadius, pushable.Config.gripDistance));
             Vector3 inward = -(pushable.Transform.rotation * ToUnity(PushPullLogic.FaceNormal(face)));
-            gripAxis = inward;
+            gripFaceNormalWorld = -inward;
             inward.y = 0f;
             Quaternion targetRotation = inward.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(inward.normalized) : transform.rotation;
             if (!sweep.SnapPathClear(target))
@@ -147,10 +149,9 @@ namespace Game.Puzzle
             pushable.BeginGrip(this);
             pushable.Component.ShowGripFace(gripFace);
             player.CharacterController.enabled = false;
-            PairPose pose = CurrentPose();
-            relativePlayerPosition = ToUnity(PushPullLogic.RelativePosition(pose.playerPosition, pose.objectPosition, pose.objectRotation));
-            relativePlayerRotation = ToUnity(PushPullLogic.RelativeRotation(pose.playerRotation, pose.objectRotation));
-            contactPoint = pushable.Collider.ClosestPoint(transform.position);
+            playerToBlockOffset = pushable.WorldPose.position - transform.position;
+            gripPlayerRotation = transform.rotation;
+            gripObjectRotation = pushable.WorldPose.rotation;
             player.AddLock(GripLock);
             player.RemoveLock(SnapLock);
             state.FinishSnap(true);
@@ -170,87 +171,67 @@ namespace Game.Puzzle
             float dt = Time.fixedDeltaTime;
             float force = player.Loadout?.PushPullForce ?? 1f;
             float speedLimit = PushPullLogic.Speed(force, config.mass, config.minimumForceMassRatio, config.moveSpeed, config.speedMultiplier);
-            float turnRate = PushPullLogic.TurnRate(force, config.mass, config.minimumForceMassRatio,
-                config.turnRateDegreesPerSecond, config.turnRateMultiplier);
             if (speedLimit <= 0f)
             {
                 if (!heavyThoughtShown) ShowTooHeavy(config);
                 heavyThoughtShown = true;
+                moveVelocity = Vector3.zero;
             }
 
             Vector2 input = player.MoveInput;
-            float axisInput = input.y;
+            Vector3 desiredDirection = new Vector3(input.x, 0f, input.y);
+            if (desiredDirection.sqrMagnitude > 1f) desiredDirection.Normalize();
             if (config.axisMode == PushableAxisMode.AxisLocked)
             {
-                Vector3 projected = ToUnity(PushPullLogic.ProjectAxisLockedInput(new System.Numerics.Vector3(input.x, 0f, input.y),
-                    ToNumerics(gripAxis), config.allowWorldX, config.allowWorldZ));
-                axisInput = Vector3.Dot(projected, gripAxis);
+                desiredDirection = ToUnity(PushPullLogic.ProjectAxisLockedInput(ToNumerics(desiredDirection),
+                    ToNumerics(-gripFaceNormalWorld), config.allowWorldX, config.allowWorldZ));
             }
-            float targetSpeed = Mathf.Abs(axisInput) < 0.1f || speedLimit <= 0f ? 0f : Mathf.Sign(axisInput) * speedLimit * Mathf.Abs(axisInput);
-            moveSpeed = PushPullLogic.Approach(moveSpeed, targetSpeed, config.acceleration, config.deceleration, dt);
+            if (desiredDirection.sqrMagnitude < 0.01f || speedLimit <= 0f) desiredDirection = Vector3.zero;
+            Vector3 targetVelocity = desiredDirection * speedLimit;
+            if (speedLimit > 0f)
+                moveVelocity = ToUnity(PushPullLogic.Approach(ToNumerics(moveVelocity), ToNumerics(targetVelocity),
+                    config.acceleration, config.deceleration, dt));
             PairPose pose = CurrentPose();
-            Vector3 requested = (config.axisMode == PushableAxisMode.AxisLocked ? gripAxis : transform.forward) * moveSpeed * dt;
-            PairPose translated = PushPullLogic.ResolveTranslation(pose, ToNumerics(requested), config.collisionSkin, sweep, out float applied);
-            Vector3 appliedDelta = ToUnity(translated.playerPosition - pose.playerPosition);
+            Vector3 requested = moveVelocity * dt;
             if (config.mode == PushableMode.PhysicsDriven)
             {
-                Vector3 expectedPlayer = ToUnity(pose.objectPosition) + ToUnity(pose.objectRotation) * relativePlayerPosition;
-                Vector3 error = transform.position - expectedPlayer;
-                System.Numerics.Vector3 gated = PushPullLogic.ClampDeltaByLag(ToNumerics(error), ToNumerics(appliedDelta), config.maxLag);
-                translated = PushPullLogic.Translate(pose, gated);
-                appliedDelta = ToUnity(gated);
+                Vector3 error = transform.position - (pushable.Transform.position - playerToBlockOffset);
+                requested = ToUnity(PushPullLogic.ClampDeltaByLag(ToNumerics(error), ToNumerics(requested), config.maxLag));
             }
-            bool blocked = applied < 0.999f;
+            PairPose translated = PushPullLogic.ResolveRigidTranslation(pose, ToNumerics(requested), config.collisionSkin, sweep, out bool blocked);
+            Vector3 playerPosition = ToUnity(translated.playerPosition);
+            Vector3 objectPosition = ToUnity(PushPullLogic.BlockTargetFromPlayer(translated,
+                ToNumerics(playerToBlockOffset)));
+            Vector3 appliedDelta = playerPosition - transform.position;
             if (config.gapEdgeBehavior == GapEdgeBehavior.Stop && !sweep.HasGroundSupport(translated))
             {
-                translated = pose;
+                translated = new PairPose(pose.playerPosition, pose.playerRotation, pose.objectPosition, pose.objectRotation);
+                playerPosition = ToUnity(pose.playerPosition);
+                objectPosition = ToUnity(pose.objectPosition);
                 appliedDelta = Vector3.zero;
                 blocked = true;
             }
 
-            PairPose result = translated;
-            bool rotatedPair = false;
-            float turn = config.axisMode == PushableAxisMode.AxisLocked || Mathf.Abs(input.x) < 0.1f ? 0f : input.x * turnRate * dt;
-            if (Mathf.Abs(turn) > 0.001f)
-            {
-                Vector3 pivot = config.pivot switch
-                {
-                    RotationPivot.Player => ToUnity(translated.playerPosition),
-                    RotationPivot.ObjectCenter => ToUnity(translated.objectPosition),
-                    _ => contactPoint + appliedDelta
-                };
-                if (PushPullLogic.TryRotate(translated, ToNumerics(pivot), turn, config.maxTurnStepDegrees, sweep, out PairPose rotated))
-                {
-                    result = rotated;
-                    Quaternion turnRotation = Quaternion.AngleAxis(turn, Vector3.up);
-                    contactPoint = pivot + turnRotation * (contactPoint + appliedDelta - pivot);
-                    rotatedPair = true;
-                }
-                else blocked = true;
-            }
-
-            if (!rotatedPair) contactPoint += appliedDelta;
-
-            Vector3 objectPosition = ToUnity(result.objectPosition);
-            Quaternion objectRotation = ToUnity(result.objectRotation);
-            Vector3 playerPosition = objectPosition + objectRotation * relativePlayerPosition;
-            Quaternion playerRotation = objectRotation * relativePlayerRotation;
-            PairPose finalPose = new PairPose(ToNumerics(playerPosition), ToNumerics(playerRotation), result.objectPosition, result.objectRotation);
+            Quaternion objectRotation = gripObjectRotation;
+            PairPose finalPose = new PairPose(ToNumerics(playerPosition), ToNumerics(gripPlayerRotation),
+                ToNumerics(objectPosition), ToNumerics(objectRotation));
             if (config.gapEdgeBehavior == GapEdgeBehavior.FallAndRelease && !sweep.HasGroundSupport(finalPose))
             {
                 pushable.MoveTo(new Pose(objectPosition, objectRotation), dt);
-                transform.SetPositionAndRotation(playerPosition, playerRotation);
+                transform.SetPositionAndRotation(playerPosition, gripPlayerRotation);
                 Release(false);
                 return;
             }
 
             pushable.MoveTo(new Pose(objectPosition, objectRotation), dt);
-            transform.SetPositionAndRotation(playerPosition, playerRotation);
+            transform.SetPositionAndRotation(playerPosition, gripPlayerRotation);
             if (config.mode == PushableMode.Kinematic) Physics.SyncTransforms();
-            currentLag = Vector3.Distance(transform.position, pushable.Transform.position + pushable.Transform.rotation * relativePlayerPosition);
+            currentLag = Vector3.Distance(transform.position, pushable.Transform.position - playerToBlockOffset);
             maximumLag = Mathf.Max(maximumLag, currentLag);
             if (config.devDebug) Debug.Log($"Pushable lag: {currentLag:F4} m (max {maximumLag:F4} m)", pushable.Component);
-            moving = Mathf.Abs(moveSpeed) > 0.02f && (appliedDelta.sqrMagnitude > 0f || Mathf.Abs(turn) > 0.001f);
+            moving = moveVelocity.sqrMagnitude > 0.0004f && appliedDelta.sqrMagnitude > 0f;
+            Vector3 direction = appliedDelta.sqrMagnitude > 0.0001f ? appliedDelta.normalized : Vector3.zero;
+            movementDirectionRelativeToFacing = transform.InverseTransformDirection(direction);
             if (blocked && !wasBlocked && cameraRig != null) cameraRig.Shake(config.blockedShake);
             wasBlocked = blocked;
         }
@@ -260,7 +241,7 @@ namespace Game.Puzzle
             if (state.State != PushPullState.Gripping || pushable == null) return;
             PushableConfig config = pushable.Config;
             player.SpendPushBattery(config.batteryCostPerSecond * Time.deltaTime);
-            PlayScrape(config, moving, Mathf.Abs(moveSpeed));
+            PlayScrape(config, moving, moveVelocity.magnitude);
         }
 
         void Release(bool resetObject)
@@ -297,7 +278,8 @@ namespace Game.Puzzle
             PlayScrape(null, false, 0f);
             pushable = null;
             sweep = null;
-            moveSpeed = 0f;
+            moveVelocity = Vector3.zero;
+            movementDirectionRelativeToFacing = Vector3.zero;
             moving = false;
             currentLag = 0f;
             state.FinishRelease();

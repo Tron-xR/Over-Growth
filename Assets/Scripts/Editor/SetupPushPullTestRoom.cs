@@ -92,7 +92,7 @@ namespace Game.Editor
             config.gripDistance = 0.2f;
             config.showGripFeedback = true;
             config.feedbackMaterial = feedback;
-            config.axisMode = config.mode == PushableMode.Kinematic ? PushableAxisMode.AxisLocked : PushableAxisMode.Free;
+            config.axisMode = PushableAxisMode.Free;
             EditorUtility.SetDirty(config);
             block.GetComponent<MeshRenderer>().sharedMaterial = bodyMaterial;
             EditorUtility.SetDirty(pushable);
@@ -129,7 +129,7 @@ namespace Game.Editor
                 return null;
             }
             config.mode = mode;
-            config.axisMode = mode == PushableMode.Kinematic ? PushableAxisMode.AxisLocked : PushableAxisMode.Free;
+            config.axisMode = PushableAxisMode.Free;
             config.gripDistance = 0.2f;
             config.maxLag = 0.15f;
             config.showGripFeedback = true;

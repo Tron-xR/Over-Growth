@@ -26,22 +26,6 @@ namespace Game.Puzzle
         public float SweepObject(PairPose from, NVector3 delta) => SweepBox(ToUnity(from.objectPosition), ToUnity(from.objectRotation), ToUnity(delta));
         public float SweepPlayer(PairPose from, NVector3 delta) => SweepCapsule(ToUnity(from.playerPosition), ToUnity(from.playerRotation), ToUnity(delta));
 
-        public bool CanRotate(PairPose from, PairPose to, float maxStepDegrees)
-        {
-            float angle = Quaternion.Angle(ToUnity(from.objectRotation), ToUnity(to.objectRotation));
-            int steps = Mathf.Max(1, Mathf.CeilToInt(angle / Mathf.Max(0.1f, maxStepDegrees)));
-            for (int i = 1; i <= steps; i++)
-            {
-                float t = i / (float)steps;
-                Vector3 objectPosition = Vector3.Lerp(ToUnity(from.objectPosition), ToUnity(to.objectPosition), t);
-                Quaternion objectRotation = Quaternion.Slerp(ToUnity(from.objectRotation), ToUnity(to.objectRotation), t);
-                Vector3 playerPosition = Vector3.Lerp(ToUnity(from.playerPosition), ToUnity(to.playerPosition), t);
-                Quaternion playerRotation = Quaternion.Slerp(ToUnity(from.playerRotation), ToUnity(to.playerRotation), t);
-                if (BoxOverlaps(objectPosition, objectRotation) || CapsuleOverlaps(playerPosition, playerRotation)) return false;
-            }
-            return true;
-        }
-
         public bool HasGroundSupport(PairPose pose)
         {
             Vector3 half = BoxHalfExtents();
@@ -125,8 +109,6 @@ namespace Game.Puzzle
             }
             return false;
         }
-
-        bool CapsuleOverlaps(Vector3 position, Quaternion rotation) => !PlayerCapsuleClear(position, rotation, out _);
 
         bool IsPairCollider(Collider other) => other == null || other.isTrigger || other == pushable.Collider ||
             other.transform.IsChildOf(pushable.Transform) || other.transform == player || other.transform.IsChildOf(player);

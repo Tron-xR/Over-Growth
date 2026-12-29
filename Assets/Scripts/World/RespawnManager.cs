@@ -116,12 +116,6 @@ namespace Game.World
             return false;
         }
 
-        public void CaptureSafePositionAfterInteractionRelease()
-        {
-            Vector3 position = player.transform.position;
-            safePosition.TryUpdate(position.x, position.y, position.z, player.IsGrounded, KillY);
-        }
-
         public RespawnPoint GetCurrentRespawnPoint()
         {
             if (points.TryGetValue(CurrentAreaId ?? "", out var point)) return point;

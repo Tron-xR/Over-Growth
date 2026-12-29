@@ -56,7 +56,7 @@ namespace Game.Puzzle
                 interact.action.Disable();
             }
             nearby.Clear();
-            pushPullGrabber?.ReleaseForSave();
+            pushPullGrabber?.ReleaseGrip();
             pushPullGrabber?.HandleInteractCanceled();
             if (throwAction != null && throwAction.action != null)
             {

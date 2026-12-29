@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace Game.Core
 {
+    // Restores flags before pickups check them in their own Start.
+    [DefaultExecutionOrder(-100)]
     public class SaveCoordinator : MonoBehaviour
     {
         [SerializeField] Battery battery;
@@ -72,8 +74,6 @@ namespace Game.Core
         void Save()
         {
             if (!initialized || !enabled) return;
-            player.ReleasePushableForSave();
-            respawnManager.CaptureSafePositionAfterInteractionRelease();
             respawnManager.TryGetSafePosition(out var safePosition);
             var data = new SaveData
             {

@@ -131,7 +131,6 @@ namespace Game.Player
         {
             pushPullGrabber?.ReleaseForRespawn();
         }
-        public void ReleasePushableForSave() => pushPullGrabber?.ReleaseForSave();
         public void SpendPushBattery(float amount) => battery.Spend(amount * (Loadout?.PowerDrainMultiplier ?? 1f));
 
         public void MoveWhileLocked(Vector3 position, Quaternion rotation)
