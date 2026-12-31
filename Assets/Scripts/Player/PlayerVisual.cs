@@ -44,7 +44,9 @@ namespace Game.Player
 
             Vector3 velocity = delta / dt;
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
-            Vector3 acceleration = (flat - lastVelocity) / dt;
+            // A held block moves in physics steps, so per-frame speed jumps between zero and too fast.
+            if (player.IsGrabbing) flat = Vector3.Lerp(lastVelocity, flat, 1f - Mathf.Exp(-dt / config.grabSpeedSmoothTime));
+            Vector3 acceleration = player.IsGrabbing ? Vector3.zero : (flat - lastVelocity) / dt;
             lastVelocity = flat;
 
             Vector3 leanGoal = Vector3.ClampMagnitude(flat * config.leanPerSpeed + acceleration * config.leanPerAcceleration, config.maxLean);
