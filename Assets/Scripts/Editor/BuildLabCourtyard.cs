@@ -24,6 +24,7 @@ namespace Game.EditorTools
     {
         const string SourceScene = "Assets/Scenes/SampleScene.unity";
         const string ScenePath = "Assets/Scenes/LabCourtyard.unity";
+        const string BuildPath = "Assets/Scenes/LabCourtyard.building.unity";
         const string MaterialFolder = "Assets/Art/Materials/Courtyard";
         const string DataFolder = "Assets/Data/Courtyard";
         const string MeshPath = "Assets/Art/Models/CourtyardMeshes.asset";
@@ -52,10 +53,32 @@ namespace Game.EditorTools
             cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             CreateMaterials();
 
-            // Overwrite the file, not the asset, so the scene keeps its GUID.
-            File.Copy(SourceScene, ScenePath, true);
-            AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
-            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            // Build in a temporary scene so a failed build leaves the working level untouched.
+            string sceneToOpen = SourceScene;
+            try
+            {
+                File.Copy(SourceScene, BuildPath, true);
+                AssetDatabase.ImportAsset(BuildPath, ImportAssetOptions.ForceUpdate);
+                Scene scene = EditorSceneManager.OpenScene(BuildPath, OpenSceneMode.Single);
+                BuildScene();
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException($"Could not save {BuildPath}.");
+                AssetDatabase.SaveAssets();
+                // Overwrite the file, not the asset, so the scene keeps its GUID.
+                File.Copy(BuildPath, ScenePath, true);
+                AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
+                sceneToOpen = ScenePath;
+            }
+            finally
+            {
+                EditorSceneManager.OpenScene(sceneToOpen, OpenSceneMode.Single);
+                AssetDatabase.DeleteAsset(BuildPath);
+            }
+            Debug.Log("LabCourtyard built.");
+        }
+
+        static void BuildScene()
+        {
             foreach (string name in new[] { "Access Card", "Mobility Device", "Greybox Floor", "Room Wall Back", "Room Wall Left",
                 "Room Wall Right", "Exit Wall Left", "Exit Wall Right", "Carryable Ball" })
                 Object.DestroyImmediate(Find(name));
@@ -71,11 +94,6 @@ namespace Game.EditorTools
             BuildPlayer();
             BuildPuzzle(world);
             BuildLook();
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            AssetDatabase.SaveAssets();
-            Debug.Log("LabCourtyard built.");
         }
 
         // ---------- Scenery ----------

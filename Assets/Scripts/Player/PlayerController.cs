@@ -46,6 +46,7 @@ namespace Game.Player
             }
         }
         public bool IsDashing => dashing;
+        public bool IsGrabbing => pushPullGrabber != null && pushPullGrabber.IsActive;
         public bool ControlEnabled => !controlLocks.IsLocked;
         public bool IsGrounded => cc != null && cc.isGrounded;
 
@@ -97,7 +98,7 @@ namespace Game.Player
 
         void Update()
         {
-            if (pushPullGrabber != null && pushPullGrabber.IsActive)
+            if (IsGrabbing)
             {
                 battery.Tick(pushPullGrabber.IsMoving, false, Time.deltaTime);
                 return;
@@ -136,7 +137,7 @@ namespace Game.Player
 
         void OnDash(InputAction.CallbackContext _)
         {
-            if (!ControlEnabled || dashing || (pushPullGrabber != null && pushPullGrabber.IsActive) || Time.time < dashReadyAt || battery.Current < stats.dashBatteryCost * Loadout.PowerDrainMultiplier) return;
+            if (!ControlEnabled || dashing || IsGrabbing || Time.time < dashReadyAt || battery.Current < stats.dashBatteryCost * Loadout.PowerDrainMultiplier) return;
             horizontalSpeed = new HorizontalSpeed(0f, 0f);
             dashRoutine = StartCoroutine(DashRoutine());
         }
