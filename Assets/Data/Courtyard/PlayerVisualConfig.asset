@@ -17,6 +17,7 @@ MonoBehaviour:
   leanPerAcceleration: 0.35
   maxLean: 20
   leanSmoothTime: 0.09
+  grabSpeedSmoothTime: 0.1
   dashStretch: 0.28
   springStiffness: 260
   springDamping: 16

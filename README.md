@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧠 GAME TITLE (working title)
+# 🧠 Over Growth
 
 **A calm, post-apocalyptic puzzle Metroidvania about a brain in a jar who wakes up in the world he helped destroy.**
 
@@ -9,8 +9,7 @@
 ![Platform](https://img.shields.io/badge/Platform-PC%20%7C%20Console-blue)
 ![Status](https://img.shields.io/badge/Status-In%20development-orange)
 
-<!-- Replace with a real screenshot or GIF as soon as you have one -->
-<!-- ![Gameplay](docs/media/gameplay.gif) -->
+![Gameplay: the brain in a jar dashes across the lab courtyard, pushes a power crate onto a floor plate and rolls through the door it opens](docs/media/gameplay.gif)
 
 </div>
 
@@ -24,16 +23,34 @@ Now the lab has power again, and the scientist's preserved brain wakes up in a j
 
 You explore the overgrown ruins, regain your lost senses (sight, hearing, smell), collect and swap robot parts, solve puzzles that gate every area, and read the logs left behind to learn what your invention did to the world.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![The player below the ruined tower and its tanks](docs/media/yard.jpg) | ![The player pushing a glowing power crate towards the floor plate](docs/media/push.jpg) |
+| ![The player in the opened doorway, with a glowing research log in the room behind](docs/media/door.jpg) | ![The player on the stone ledge above the courtyard](docs/media/ledge.jpg) |
+
+Captured in Unity from the `LabCourtyard` scene. The art is generated low-poly geometry and will be replaced over time.
+
 ## Features
 
-- **Exploration-driven Metroidvania:** areas unlock through puzzles and abilities, with hidden places for the completionist.
-- **Part-based customization:** find robot parts and fit them into a limited slot budget. Faster parts drain more battery, so every build is a trade-off.
-- **Battery and respawn:** movement drains power. When it runs out, you respawn at the area's respawn point, or the old man in the city finds you "on his evening walk".
-- **Four unlockable abilities:** the first is *Core Transfer*, which lets you possess other robots to solve puzzles.
-- **Regain your senses:** sight, hearing and smell each unlock a new layer of the game.
-- **Non-combat:** no fighting and no health bar, just thinking, exploring and managing power.
-- **Lore through logs:** researcher logs and NPCs tell the story of the fall.
-- **Single-player, offline, no paywall.**
+**Playable now**
+
+- **Explore the lab courtyard:** walk, run and dash under a fixed, top-angled camera. Scenery that hides you fades away.
+- **A block puzzle:** grab, push and pull a power crate onto a pressure plate to open the way forward.
+- **Battery instead of health:** movement drains power. When it runs out, you respawn at the area's respawn point.
+- **Robot parts:** find a first part and equip it.
+- **No combat:** just thinking, exploring and managing power.
+
+**Planned**
+
+- **Metroidvania world:** areas that unlock through puzzles and abilities, with hidden places for completionists.
+- **Part builds:** more parts to find and fit into a limited slot budget.
+- **Four abilities:** the first is *Core Transfer*, which lets you possess other robots to solve puzzles.
+- **Regained senses:** sight, hearing and smell each unlock a new layer of the game.
+- **Story:** researcher logs and characters that tell how the world fell.
+
+The game is single-player and offline, with no paywall.
 
 ## Status
 
@@ -41,16 +58,18 @@ Early development.
 
 | Milestone | State |
 |---|---|
-| M0 Setup | In progress |
-| M1 Greybox movement slice (movement, battery, HUD, respawn, save) | Code complete; in-editor runtime check pending |
-| M2 Parts and inventory | Next |
-| M3 Intro sequence and Preservation Room | Planned |
+| M1 Movement, battery, respawn and saving | Code complete, full play check pending |
+| M1.5 Look development (`LabCourtyard`) | Playable, feel being tuned |
+| M2 Parts and inventory | In progress |
+| M3 Intro sequence and Preservation Room | In progress |
+| M4 Gates, puzzles and logs | In progress |
+| M5 to M7 Abilities, city, content and polish | Planned |
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full plan.
 
 ## Tech
 
-- **Engine:** Unity (LTS) with the Universal Render Pipeline
+- **Engine:** Unity 6 with the Universal Render Pipeline
 - **Language:** C#
 - **Input:** Unity Input System
 - **Camera:** third-person, fixed top-angled view
@@ -59,29 +78,30 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full plan.
 ## Getting started
 
 ### Requirements
-- Unity Hub and Unity LTS (see `ProjectSettings/ProjectVersion.txt` for the exact version)
+- Unity Hub and Unity 6 (see `ProjectSettings/ProjectVersion.txt` for the exact version)
 - Git and Git LFS
 
 ### Run it
 ```bash
 git lfs install
-git clone https://github.com/Tron-xR/REPO_NAME.git
+git clone https://github.com/Tron-xR/Over-Growth.git
 ```
 1. Open the folder in Unity Hub (Add → select the project folder).
-2. Open `Assets/Scenes/SampleScene.unity` and press **Play**.
+2. Open `Assets/Scenes/LabCourtyard.unity` and press **Play**.
 
-### Controls (current)
-| Action | Key |
-|---|---|
-| Move | WASD |
-| Run | Left Shift |
-| Dash | Space |
+### Controls
 
-### Art style setup
-Run the menu item **Game → Setup → Create Art Style Volume** to create the lighting and post-processing profile described in [`docs/ART_STYLE.md`](docs/ART_STYLE.md). Add the SSAO renderer feature manually.
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move | WASD | Left stick |
+| Run | Left Shift | Left stick press |
+| Dash | Space | South button (A / Cross) |
+| Interact, grab or release | E | Right shoulder |
+| Throw | F | West button (X / Square) |
+| Inventory | Tab | Select |
 
 ### Tests
-Window → General → Test Runner → EditMode → Run All.
+Open Window → General → Test Runner, then choose **Run All** in both the EditMode and PlayMode tabs.
 
 ## Project structure
 
@@ -89,9 +109,9 @@ Window → General → Test Runner → EditMode → Run All.
 Assets/
   Scripts/      Core, Player, Parts, Abilities, Puzzle, World, Senses, UI, CameraRig, Editor
   Data/         ScriptableObjects (player stats, battery config, parts, input)
-  Art/          Concepts, Models, Textures
+  Art/          Concepts, Materials, Models, Shaders, Textures
   Scenes/  Prefabs/  Audio/  Tests/
-docs/           Design and engineering documents
+docs/           Design and engineering documents, README media
 AGENTS.md       Instructions and workflow for AI coding agents
 ```
 
@@ -130,5 +150,5 @@ This is a personal project and is not currently accepting code contributions. Bu
 
 ## License
 
-Code: choose a license (MIT is a common choice) and add a `LICENSE` file.
+No license has been chosen for the code yet, so it is all rights reserved by default.
 Game art, story, characters and audio: all rights reserved unless stated otherwise.

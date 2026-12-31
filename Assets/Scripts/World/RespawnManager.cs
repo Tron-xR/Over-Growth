@@ -142,8 +142,26 @@ namespace Game.World
 
         public void RestorePlayerPosition(Vector3 position)
         {
+            if (OverlapsMovableObject(position))
+            {
+                TeleportToCurrentRespawnPoint();
+                return;
+            }
             player.Teleport(position, player.transform.rotation);
             ResetSafePosition(position);
+        }
+
+        /// Movable objects are not saved, so on load one may be back where the player stood.
+        /// Static scenery is ignored: saved doors open only after the player is restored.
+        bool OverlapsMovableObject(Vector3 position)
+        {
+            CharacterController body = player.CharacterController;
+            float radius = player.CharacterRadius * 0.95f; // Touching is not overlapping.
+            Vector3 center = position + player.transform.TransformVector(body.center);
+            Vector3 half = Vector3.up * Mathf.Max(0f, body.height * 0.5f * player.transform.lossyScale.y - player.CharacterRadius);
+            foreach (Collider hit in Physics.OverlapCapsule(center - half, center + half, radius, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                if (hit.attachedRigidbody != null && !hit.transform.IsChildOf(player.transform)) return true;
+            return false;
         }
 
         void ResetSafePosition(Vector3 position) => safePosition.Reset(position.x, position.y, position.z);

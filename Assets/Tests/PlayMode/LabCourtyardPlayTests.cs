@@ -42,10 +42,16 @@ namespace Game.Interaction.PlayMode.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
+            Time.captureFramerate = 0;
             if (pad != null) InputSystem.RemoveDevice(pad);
             InputSystem.settings.backgroundBehavior = background;
             InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
             GameStateCall("Clear");
+            yield return CloseScene();
+        }
+
+        static IEnumerator CloseScene()
+        {
             Scene empty = SceneManager.CreateScene("Empty " + Guid.NewGuid());
             Scene loaded = SceneManager.GetActiveScene();
             SceneManager.SetActiveScene(empty);
@@ -84,13 +90,7 @@ namespace Game.Interaction.PlayMode.Tests
             Component plate = Single("Game.Puzzle.PressurePlate");
             Component gate = Single("Game.Puzzle.PuzzleGate");
             Component grabber = Single("Game.Puzzle.PushPullGrabber");
-            Teleport(block.transform.position + new Vector3(-1.5f, 0.45f, 0f), Quaternion.Euler(0f, 90f, 0f));
-            yield return new WaitForSeconds(0.3f);
-            InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.RightShoulder));
-            yield return null;
-            Stick(Vector2.zero);
-            yield return new WaitForSeconds(0.5f);
-            Assert.That(Get(grabber, "State").ToString(), Is.EqualTo("Gripping"));
+            yield return GrabBlock();
 
             Vector3 goal = plate.transform.position;
             for (float end = Time.time + 8f; Time.time < end && block.transform.position.x < goal.x;) { World(Vector3.right); yield return null; }
@@ -107,6 +107,75 @@ namespace Game.Interaction.PlayMode.Tests
             Teleport(new Vector3(-5f, 1.1f, 14.5f), Quaternion.identity);
             yield return WalkTo(new Vector3(-5f, 0f, 19.6f), 4f);
             Assert.That(player.transform.position.z, Is.GreaterThan(19f), "The open doorway should be walkable.");
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingTheSceneWhileHoldingTheBlockLogsNoError()
+        {
+            yield return GrabBlock();
+            yield return CloseScene();
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator SceneryInFrontOfThePlayerFadesCompletely()
+        {
+            Teleport(new Vector3(16.5f, 1.1f, 7.5f), Quaternion.identity);
+            Renderer tower = GameObject.Find("Tower").GetComponentInChildren<Renderer>();
+            var block = new MaterialPropertyBlock();
+            yield return new WaitForSeconds(3f);
+            tower.GetPropertyBlock(block);
+            Assert.That(block.HasFloat("_Fade"), Is.True, "The tower should be fading.");
+            Assert.That(block.GetFloat("_Fade"), Is.EqualTo(0f));
+        }
+
+        [UnityTest]
+        public IEnumerator PushingLeansSteadilyOnFastScreens()
+        {
+            yield return GrabBlock();
+            Transform body = GameObject.Find("Jar Brain Visual").transform.Find("Body");
+            Time.captureFramerate = 240;
+            for (float end = Time.time + 1f; Time.time < end;) { World(Vector3.right); yield return null; }
+            float least = float.MaxValue, most = 0f;
+            for (float end = Time.time + 0.5f; Time.time < end;)
+            {
+                World(Vector3.right);
+                yield return null;
+                float lean = Vector3.Angle(body.up, Vector3.up);
+                least = Mathf.Min(least, lean);
+                most = Mathf.Max(most, lean);
+            }
+            Stick(Vector2.zero);
+            Assert.That(least, Is.GreaterThan(4f));
+            Assert.That(most - least, Is.LessThan(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator LoadingInsideTheBlockUsesTheRespawnPoint()
+        {
+            Component respawn = Single("Game.World.RespawnManager");
+            MethodInfo restore = respawn.GetType().GetMethod("RestorePlayerPosition");
+            Vector3 free = new Vector3(-5f, 1.1f, 0f);
+            restore.Invoke(respawn, new object[] { free });
+            Assert.That(Vector3.Distance(player.transform.position, free), Is.LessThan(0.1f), "A free position should be restored.");
+
+            Vector3 inside = Single("Game.Puzzle.Pushable").transform.position + Vector3.up * 0.45f;
+            restore.Invoke(respawn, new object[] { inside });
+            yield return null;
+            Vector3 point = GameObject.Find("Room Respawn Point").transform.position;
+            Assert.That(Vector3.Distance(player.transform.position, point), Is.LessThan(0.3f));
+        }
+
+        IEnumerator GrabBlock()
+        {
+            Component block = Single("Game.Puzzle.Pushable");
+            Teleport(block.transform.position + new Vector3(-1.5f, 0.45f, 0f), Quaternion.Euler(0f, 90f, 0f));
+            yield return new WaitForSeconds(0.3f);
+            InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.RightShoulder));
+            yield return null;
+            Stick(Vector2.zero);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(Get(Single("Game.Puzzle.PushPullGrabber"), "State").ToString(), Is.EqualTo("Gripping"));
         }
 
         IEnumerator WalkTo(Vector3 point, float timeout)

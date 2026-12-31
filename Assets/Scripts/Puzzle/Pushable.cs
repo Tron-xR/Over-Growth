@@ -155,10 +155,10 @@ namespace Game.Puzzle
                 body.position = startPosition;
                 body.rotation = startRotation;
             }
+            body.isKinematic = false; // First: a kinematic body rejects velocity changes.
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             body.useGravity = true;
-            body.isKinematic = false;
             body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.None;
             gripping = false;
