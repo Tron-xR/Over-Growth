@@ -31,9 +31,9 @@ namespace Game.EditorTools
         const string PlateFlag = "puzzle.courtyard_plate";
 
         static LowPolyMeshes meshes;
-        static Mesh cube;
+        internal static Mesh cube;
         static System.Random random;
-        static Material floor, stair, stairLight, stone, stoneDark, metal, brass, tank, rust, leaf, leafDark, bark, shell, brain, glow, glass, trail;
+        internal static Material floor, stair, stairLight, stone, stoneDark, metal, brass, tank, rust, leaf, leafDark, bark, shell, brain, glow, glass, trail;
 
         [MenuItem("Game/Setup/Build Lab Courtyard")]
         static void BuildFromMenu()
@@ -50,7 +50,6 @@ namespace Game.EditorTools
             AssetDatabase.Refresh();
             random = new System.Random(7);
             meshes = new LowPolyMeshes(MeshPath);
-            cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             CreateMaterials();
 
             // Build in a temporary scene so a failed build leaves the working level untouched.
@@ -515,35 +514,8 @@ namespace Game.EditorTools
             blocker.GetComponent<BoxCollider>().center = Vector3.zero;
             blocker.GetComponent<BoxCollider>().size = new Vector3(3.1f, 3.4f, 0.6f);
             var gate = gateObject.GetComponent<PuzzleGate>();
-            var serialized = new SerializedObject(gate);
-            SerializedProperty flags = serialized.FindProperty("requiredFlags");
-            flags.arraySize = 1;
-            flags.GetArrayElementAtIndex(0).stringValue = PlateFlag;
-            serialized.FindProperty("flagOnOpen").stringValue = "door.courtyard_exit";
-            serialized.FindProperty("lockedThought").stringValue = "No handle. Something heavy must rest on that floor plate.";
-            serialized.FindProperty("openSeconds").floatValue = 1.6f;
-            serialized.FindProperty("openDrop").floatValue = 3.5f;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-
-            Transform plate = Pivot("Pressure Plate", world, new Vector3(2f, 0f, 11.5f));
-            Part("Frame", cube, metal, plate, new Vector3(0f, 0.02f, 0f), new Vector3(2.3f, 0.04f, 2.3f));
-            GameObject moving = Part("Plate", cube, rust, plate, new Vector3(0f, 0.05f, 0f), new Vector3(1.9f, 0.08f, 1.9f), null, false);
-            foreach (float turn in new[] { 45f, 135f })
-                Part("Engraving", cube, brass, moving.transform, new Vector3(0f, 0.52f, 0f), new Vector3(0.95f, 0.05f, 0.07f), Quaternion.Euler(0f, turn, 0f), false);
-            GameObject lit = Part("Pressed Glow", cube, glow, plate, new Vector3(0f, 0.045f, 0f), new Vector3(2.12f, 0.02f, 2.12f), null, false);
-            lit.SetActive(false);
-            var trigger = plate.gameObject.AddComponent<BoxCollider>();
-            trigger.isTrigger = true;
-            trigger.center = Vector3.up * 0.3f;
-            trigger.size = new Vector3(0.6f, 0.5f, 0.6f); // Small, so the block must sit well onto the plate.
-            var pressure = plate.gameObject.AddComponent<PressurePlate>();
-            Wire(pressure, "flag", PlateFlag);
-            Wire(pressure, "plate", moving.transform);
-            Wire(pressure, "pressedGlow", lit);
-            var pressed = new UnityEvent();
-            UnityEventTools.AddPersistentListener(pressed, gate.Interact);
-            typeof(PressurePlate).GetField("onPressed", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pressure, pressed);
-            EditorUtility.SetDirty(pressure);
+            SetGate(gate, PlateFlag, "door.courtyard_exit", "No handle. Something heavy must rest on that floor plate.", 3.5f);
+            Plate(world, new Vector3(2f, 0f, 11.5f), PlateFlag, gate);
 
             // Rewards and pickups.
             GameObject log = Part("Research Log", meshes.Prism(6, 0.22f, 0.3f, 0.5f), glow, world, new Vector3(-5f, 0.9f, 20.6f), Vector3.one, null, false);
@@ -561,6 +533,43 @@ namespace Game.EditorTools
             GameObject canister = Find("Carryable Canister");
             canister.transform.position = new Vector3(5f, 0.6f, 1f);
             canister.GetComponent<MeshRenderer>().sharedMaterial = tank;
+        }
+
+        internal static void SetGate(PuzzleGate gate, string requiredFlag, string openFlag, string thought, float drop)
+        {
+            var serialized = new SerializedObject(gate);
+            SerializedProperty flags = serialized.FindProperty("requiredFlags");
+            flags.arraySize = 1;
+            flags.GetArrayElementAtIndex(0).stringValue = requiredFlag;
+            serialized.FindProperty("flagOnOpen").stringValue = openFlag;
+            serialized.FindProperty("lockedThought").stringValue = thought;
+            serialized.FindProperty("openSeconds").floatValue = 1.6f;
+            serialized.FindProperty("openDrop").floatValue = drop;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static Transform Plate(Transform world, Vector3 at, string flag, PuzzleGate gate)
+        {
+            Transform plate = Pivot("Pressure Plate", world, at);
+            Part("Frame", cube, metal, plate, new Vector3(0f, 0.02f, 0f), new Vector3(2.3f, 0.04f, 2.3f));
+            GameObject moving = Part("Plate", cube, rust, plate, new Vector3(0f, 0.05f, 0f), new Vector3(1.9f, 0.08f, 1.9f), null, false);
+            foreach (float turn in new[] { 45f, 135f })
+                Part("Engraving", cube, brass, moving.transform, new Vector3(0f, 0.52f, 0f), new Vector3(0.95f, 0.05f, 0.07f), Quaternion.Euler(0f, turn, 0f), false);
+            GameObject lit = Part("Pressed Glow", cube, glow, plate, new Vector3(0f, 0.045f, 0f), new Vector3(2.12f, 0.02f, 2.12f), null, false);
+            lit.SetActive(false);
+            var trigger = plate.gameObject.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = Vector3.up * 0.3f;
+            trigger.size = new Vector3(0.6f, 0.5f, 0.6f); // Small, so the block must sit well onto the plate.
+            var pressure = plate.gameObject.AddComponent<PressurePlate>();
+            Wire(pressure, "flag", flag);
+            Wire(pressure, "plate", moving.transform);
+            Wire(pressure, "pressedGlow", lit);
+            var pressed = new UnityEvent();
+            UnityEventTools.AddPersistentListener(pressed, gate.Interact);
+            typeof(PressurePlate).GetField("onPressed", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pressure, pressed);
+            EditorUtility.SetDirty(pressure);
+            return plate;
         }
 
         static void BuildLook()
@@ -632,8 +641,9 @@ namespace Game.EditorTools
 
         // ---------- Helpers ----------
 
-        static void CreateMaterials()
+        internal static void CreateMaterials()
         {
+            cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             floor = Stylized("Floor", new Color(0.66f, 0.55f, 0.47f), m => { m.SetFloat("_TileSize", 1.5f); m.SetFloat("_TopAmount", 0.2f); m.SetFloat("_LowHeight", 0.01f); m.SetColor("_LowColor", Color.white); });
             stair = Stylized("Stair", new Color(0.6f, 0.49f, 0.41f), _ => { });
             stairLight = Stylized("Stair Light", new Color(0.72f, 0.61f, 0.5f), _ => { });
@@ -653,7 +663,7 @@ namespace Game.EditorTools
             trail = Transparent("Dash Trail", "Universal Render Pipeline/Particles/Unlit", Color.white, _ => { });
         }
 
-        static Material Stylized(string name, Color color, System.Action<Material> setup) => MaterialAsset(name, "Game/StylizedLit", m =>
+        internal static Material Stylized(string name, Color color, System.Action<Material> setup) => MaterialAsset(name, "Game/StylizedLit", m =>
         {
             m.SetColor("_BaseColor", color);
             setup(m);
@@ -697,7 +707,7 @@ namespace Game.EditorTools
             return asset;
         }
 
-        static GameObject Part(string name, Mesh mesh, Material material, Transform parent, Vector3 position, Vector3 scale,
+        internal static GameObject Part(string name, Mesh mesh, Material material, Transform parent, Vector3 position, Vector3 scale,
             Quaternion? rotation = null, bool castShadow = true)
         {
             var item = new GameObject(name);
@@ -712,7 +722,7 @@ namespace Game.EditorTools
             return item;
         }
 
-        static Transform Pivot(string name, Transform parent, Vector3 position)
+        internal static Transform Pivot(string name, Transform parent, Vector3 position)
         {
             Transform item = new GameObject(name).transform;
             item.SetParent(parent, false);
@@ -720,7 +730,7 @@ namespace Game.EditorTools
             return item;
         }
 
-        static Light PointLight(Transform parent, Vector3 position, float range, float intensity)
+        internal static Light PointLight(Transform parent, Vector3 position, float range, float intensity)
         {
             var light = Pivot("Teal Light", parent, position).gameObject.AddComponent<Light>();
             light.type = LightType.Point;
@@ -730,7 +740,7 @@ namespace Game.EditorTools
             return light;
         }
 
-        static GameObject Find(string name)
+        internal static GameObject Find(string name)
         {
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
                 foreach (Transform item in root.GetComponentsInChildren<Transform>(true))
@@ -738,7 +748,7 @@ namespace Game.EditorTools
             throw new System.InvalidOperationException($"'{name}' is missing from {SourceScene}.");
         }
 
-        static void Wire(Object target, string field, object value)
+        internal static void Wire(Object target, string field, object value)
         {
             var serialized = new SerializedObject(target);
             SerializedProperty property = serialized.FindProperty(field);

@@ -26,6 +26,7 @@ namespace Game.Puzzle
 
         void OnTriggerEnter(Collider other)
         {
+            if (other.isTrigger) return; // A block's interaction radius reaches far beyond the block.
             if (IsPressed || string.IsNullOrWhiteSpace(flag) || other.GetComponentInParent<Pushable>() == null) return;
             ShowPressed();
             GameState.Set(flag);

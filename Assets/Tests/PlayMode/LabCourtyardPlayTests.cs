@@ -1,62 +1,17 @@
 #if UNITY_EDITOR
-using System;
 using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Game.Interaction.PlayMode.Tests
 {
-    /// Plays LabCourtyard through a virtual gamepad. SaveCoordinator is disabled so real saves are never touched.
-    public class LabCourtyardPlayTests
+    public class LabCourtyardPlayTests : ScenePlayTests
     {
-        const string ScenePath = "Assets/Scenes/LabCourtyard.unity";
-        Gamepad pad;
-        Component player;
-        InputSettings.BackgroundBehavior background;
-        InputSettings.EditorInputBehaviorInPlayMode editorInput;
-
-        [UnitySetUp]
-        public IEnumerator Load()
-        {
-            GameStateCall("Clear");
-            background = InputSystem.settings.backgroundBehavior;
-            editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            pad = InputSystem.AddDevice<Gamepad>();
-            SceneManager.sceneLoaded += DisableSaving;
-            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-            SceneManager.sceneLoaded -= DisableSaving;
-            Assert.That(((Behaviour)Single("Game.Core.SaveCoordinator")).enabled, Is.False);
-            player = Single("Game.Player.PlayerController");
-            yield return null;
-            yield return null;
-        }
-
-        [UnityTearDown]
-        public IEnumerator Unload()
-        {
-            Time.captureFramerate = 0;
-            if (pad != null) InputSystem.RemoveDevice(pad);
-            InputSystem.settings.backgroundBehavior = background;
-            InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
-            GameStateCall("Clear");
-            yield return CloseScene();
-        }
-
-        static IEnumerator CloseScene()
-        {
-            Scene empty = SceneManager.CreateScene("Empty " + Guid.NewGuid());
-            Scene loaded = SceneManager.GetActiveScene();
-            SceneManager.SetActiveScene(empty);
-            yield return SceneManager.UnloadSceneAsync(loaded);
-        }
+        protected override string ScenePath => "Assets/Scenes/LabCourtyard.unity";
 
         [UnityTest]
         public IEnumerator StickUpMovesThePlayerUpTheScreenAndCameraKeepsItsAngle()
@@ -176,49 +131,6 @@ namespace Game.Interaction.PlayMode.Tests
             Stick(Vector2.zero);
             yield return new WaitForSeconds(0.5f);
             Assert.That(Get(Single("Game.Puzzle.PushPullGrabber"), "State").ToString(), Is.EqualTo("Gripping"));
-        }
-
-        IEnumerator WalkTo(Vector3 point, float timeout)
-        {
-            for (float end = Time.time + timeout; Time.time < end;)
-            {
-                Vector3 toward = point - player.transform.position;
-                toward.y = 0f;
-                if (toward.magnitude < 0.3f) break;
-                World(toward.normalized);
-                yield return null;
-            }
-            Stick(Vector2.zero);
-        }
-
-        void World(Vector3 direction)
-        {
-            Vector3 local = Quaternion.Euler(0f, -Camera.main.transform.eulerAngles.y, 0f) * direction;
-            Stick(new Vector2(local.x, local.z));
-        }
-
-        void Stick(Vector2 value) => InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = value });
-
-        void Teleport(Vector3 position, Quaternion rotation) =>
-            player.GetType().GetMethod("Teleport").Invoke(player, new object[] { position, rotation });
-
-        static void DisableSaving(Scene scene, LoadSceneMode mode) => ((Behaviour)Single("Game.Core.SaveCoordinator")).enabled = false;
-
-        static Component Single(string type) =>
-            (Component)UnityEngine.Object.FindObjectsByType(TypeOf(type), FindObjectsInactive.Include, FindObjectsSortMode.None)[0];
-
-        static object Get(object target, string name) => target.GetType().GetProperty(name).GetValue(target);
-
-        static void GameStateCall(string method) => TypeOf("Game.Core.GameState").GetMethod(method, BindingFlags.Static | BindingFlags.Public).Invoke(null, null);
-
-        static Type TypeOf(string name)
-        {
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                Type type = assembly.GetType(name, false);
-                if (type != null) return type;
-            }
-            throw new TypeLoadException(name);
         }
     }
 }

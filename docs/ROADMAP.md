@@ -38,6 +38,16 @@
 - [ ] [M] Playtest the wired Preservation Room in SampleScene: verify both pickups/flags, locked thought, gate opening, and save/load persistence (setup is complete; checklist in SYSTEMS.md)
 - [ ] Lab reveal (music drop, flicker lights)
 
+## M3.5 — Level 1: Escape the Lab (docs/LEVEL_01_LAB.md)
+- [ ] Stage 1: grey-box B4 Cold Storage and B3 Ward, charging dock, Ward Arm part
+  - [x] B3 Ward grey-box (`LabWard`) and Ward Arm part
+  - [ ] B4 Cold Storage and charging dock
+- [ ] Stage 2: B2 Power Floor with power cells, sockets, lift and the return to the jar
+- [ ] Stage 3: Custodian (round, lamp, catch and respawn)
+- [ ] Stage 4: B1 Machine Bay with Core Transfer, porter robot and gate
+- [ ] Stage 5: join LabCourtyard, build the overlook
+- [ ] [M] Playtest the full grey-box before starting art
+
 ## M4 — Gates, puzzles, logs
 - [x] Interactable + PuzzleGate (flags)
 - [x] Push/pull block and carryable item code (contact force scaling, safe pickup/drop/throw, reset) + EditMode logic tests
